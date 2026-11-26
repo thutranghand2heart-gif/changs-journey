@@ -122,10 +122,16 @@ try {
   await route(p, origin, tripPath + '/music');
   await p.getByLabel('Tên danh sách phát').fill('Synthetic playlist');
   await p.getByRole('button', { name: 'Tạo danh sách phát' }).click();
+  await choose(p, p.getByRole('button', { name: 'Đổi ảnh bìa danh sách phát' }), 'tests/fixtures/ticket.png');
+  await p.locator('.music-artwork img').waitFor();
   await choose(p, p.getByRole('button', { name: 'Nhập tệp nhạc' }), testAudio());
   await p.getByRole('button', { name: 'Phát', exact: true }).last().click();
   await p.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
+  await p.getByLabel('Tiến trình phát', { exact: true }).waitFor();
   await route(p, origin, tripPath + '/map');
+  await p.getByRole('button', { name: 'Tạm dừng nhạc', exact: true }).waitFor();
+  await p.getByRole('button', { name: 'Ẩn trình phát', exact: true }).click();
+  assert.equal(await p.locator('.music-mini').count(), 0);
   await route(p, origin, tripPath + '/music');
   await p.getByRole('button', { name: 'Tạm dừng', exact: true }).click();
   await choose(p, p.getByRole('button', { name: 'Nhập âm thanh môi trường' }), testAudio());

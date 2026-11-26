@@ -2,27 +2,36 @@
 
 Nhánh `develop/v1.4.0`, điểm nối `4079f2e`. Đã kiểm tra toàn bộ diff và script chưa theo dõi sau khi nối phiên. Không có thay đổi đã stage. Giữ các token, bố cục và phép đo đang làm dở.
 
-## Giai đoạn 1 — Chủ đề, bố cục, phép đo nền
+## Giai đoạn 1 — Chủ đề, bố cục, phép đo nền (`75df603`)
 
 - Năm bảng màu, token cho các surface và sheet, tùy chỉnh màu theo từng chủ đề và giữ bảng màu cũ của chế độ Custom. Global Home tách vùng tiêu đề khỏi menu và ngôn ngữ. Nút Chỉnh thiết kế nằm trong luồng trang.
 - Dev.2, Chromium cô lập 390 × 844 @2, 3,5 giây mỗi chế độ, không quay phim. Baseline 16,70/16,70 ms, seasonal 16,70/16,70 ms, flight 16,70/16,70 ms, kết hợp 16,70/16,80 ms (median/p95). Đây là mẫu Linux, khác điều kiện ghi hình/chạy đồng thời của dev.2 trước đó.
 
 - Typecheck, build và các unit test V1.4 đạt trước khi commit giai đoạn 1.
 
-## Giai đoạn 2 — Canvas thiết kế, cây và hoạt ảnh
+## Giai đoạn 2 — Canvas thiết kế, cây và hoạt ảnh (`e2c3b12`)
 
 - Canvas lớn, chọn/chạm và kéo trực tiếp, tay nắm hai trục, khóa tỷ lệ, lịch sử hoàn tác/làm lại và thông số trong Nâng cao. Cây ở vị trí cấu hình giữ tỷ lệ artwork mặc định, giữ dạng trang trí xuyên suốt trang và không nhận sự kiện trỏ.
 - Cánh hoa và lá có quỹ đạo xoay, hướng gió và kích thước khác nhau. Hoa phượng có chuyển động từ nụ sang nở. Magical Flight dùng transform cho kích thước/vị trí, sprite bụi sao dùng lại và bộ đệm hạt cố định. Phân giải canvas giảm khi liên tục trễ khung hình. Chế độ tiết kiệm giảm tần suất vẽ và giữ tiến độ thời gian.
 - Node.js 22 typecheck và build đạt. Đo riêng bản tối ưu lần đầu: baseline 16,70/16,70, seasonal 16,70/16,70, flight 16,70/16,80, kết hợp 16,70/16,70 ms và 59,1 FPS (median/p95). Cần đo lặp lại trên bản bàn giao cuối.
 
-## Giai đoạn 3 — Music Studio
+## Giai đoạn 3 — Music Studio (`d79f9f4`)
 
 - Trình phát có ảnh bìa playlist, tên bài, thời gian, thanh tua khi browser báo có vùng seek và mini player trong chuyến đi. Mini player nằm trong luồng trang và có thể ẩn. Giữ một phần tử audio cho nhạc qua các tab và kênh môi trường riêng.
 - Ảnh bìa dùng blob cục bộ, được tính vào tài nguyên ngoại tuyến và đi cùng playlist khi xuất Share. Typecheck, build và 9 unit test V1.4 đạt. Chờ E2E tương tác cuối.
 
-## Giai đoạn 4 — Share Fidelity và khả năng chỉnh các trang con
+## Giai đoạn 4 — Share Fidelity và khả năng chỉnh các trang con (`1a37646`)
 
 - Chỉ xem dùng giao diện gốc ở tổng quan Journey, Pose, Storybook, Memory Book, Gallery, Keepsakes, Food Passport và Time Capsule. Chỉ nút xem và điều hướng phù hợp được giữ. Trang chi tiết Journey và một số nội dung như bưu thiếp vẫn có chế độ đọc riêng.
 - Share gửi bảng màu, ảnh bìa và cấu hình đã áp dụng. Giao diện bản sao giữ các khóa thiết kế của nguồn, cách ly các override toàn cục của thiết bị nhận. Time Capsule mặc định tắt và chỉ gửi mục đã qua ngày mở, kể cả khi thiết bị nguồn đã chọn mở sớm mục khác. Các chính sách dữ liệu nhạy cảm và Két giữ nguyên.
 - Thêm điểm vào chỉnh tiêu đề/ảnh trên Storybook, Pose, Memory, Food, Postcards, Time Capsule và Magic. Typecheck, build, unit test V1.4 và E2E giữa hai BrowserContext đạt với cả Chỉ xem và Bản sao có thể sửa.
 - Ma trận có fixture đại diện cho cấu hình, cây/hình nền/sticker, thanh tab, ảnh bìa nhạc, Journey, Pose, Storybook, Memory, Gallery, Keepsakes, Food, Postcards và Capsule. Đây là so sánh thuộc tính và luồng xem, chưa có đối chiếu pixel cho mọi màn hình.
+
+## Giai đoạn 5 — Xác minh giao diện, chia sẻ, hiệu năng và bàn giao
+
+- Kiểm tra lại giai đoạn 4 với fixture settings có đủ trường bắt buộc: typecheck, build và 11 unit test V1.4 đạt. Ma trận Share Chromium đạt cho cả hai chế độ.
+- Visual QA Chromium quay 1× và chụp đủ 20 màn hình 390 × 844. Không phát hiện tràn ngang ở hai độ rộng bổ sung 320 và 430 cho năm chủ đề.
+- Phép đo cô lập cuối trên build `8b034db7e7`: cả bốn kịch bản có median/p95 16,70/16,70 ms và 60,0 FPS, làm tròn. Mỗi mẫu 3,5 giây. Không suy rộng kết quả Linux ra iPhone.
+- Bản dựng giữ dev.3. Tiếp tục cần kiểm chứng iPhone thật, pinch hai ngón, chỉnh tại chỗ tất cả thành phần đặc thù và đối chiếu pixel các màn hình Share còn dùng giao diện đọc riêng.
+
+- Hồi quy Chromium hiện có 79/79; V1.4 và WebKit Linux đạt. Đã bổ sung nhãn Nâng cao còn thiếu và chạy lại 45/45 unit test. Privacy Guard kiểm tra repo và dist đạt ở các lớp khả dụng, trạng thái PARTIAL do chưa có khóa.

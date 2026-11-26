@@ -130,6 +130,22 @@ test('share rejects bytes above its limit before decoding', async () => {
 
 test('season palettes retain custom and per-season colors without replacing other themes', async () => {
   const { THEMES, tokensFor, themeStyle } = await import('../../src/lib/themes');
+  const luminance = (hex: string) => {
+    const channels = [1, 3, 5].map(offset => {
+      const c = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+      return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
+    });
+    return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+  };
+  const contrast = (a: string, b: string) => {
+    const l = luminance(a), r = luminance(b);
+    return (Math.max(l, r) + .05) / (Math.min(l, r) + .05);
+  };
+  for (const theme of Object.values(THEMES)) {
+    assert.ok(contrast(theme.text, theme.bg2) >= 4.5, theme.name);
+    assert.ok(contrast(theme.text, theme.card) >= 4.5, theme.name);
+    assert.ok(contrast(theme.button, theme.buttonInk) >= 4.5, theme.name);
+  }
   const { journey } = buildDemoBundle();
   journey.settings.theme = 'sakura-dreams';
   journey.settings.themeColors = { 'sakura-dreams': { accent: '#111111' } };
@@ -147,7 +163,7 @@ test('season palettes retain custom and per-season colors without replacing othe
 
 test('time capsule opt-in includes only capsules past their date and keeps personal design isolated', async () => {
   const { journey } = buildDemoBundle();
-  const settings = { id: 'global', design: { documents: { label: 'Recipient-only setting' } } } as const;
+  const settings: GlobalSettings = { id: 'global', language: 'en', reducedMotion: 'system', performanceMode: false, backups: [], seeded: [], design: { documents: { label: 'Recipient-only setting' } } };
   const source: Dataset = { stores: { journeys: [journey], capsules: [
     { id: 'ready', journeyId: journey.id, unlockDate: '2000-01-01', title: 'Fixture', letter: 'Ready', blobIds: [] },
     { id: 'locked', journeyId: journey.id, unlockDate: '2099-01-01', title: 'Fixture', letter: 'Locked', blobIds: [], openedEarly: true },
@@ -157,5 +173,5 @@ test('time capsule opt-in includes only capsules past their date and keeps perso
   const exported = selectShareData(source, journey, { ...selection, capsules: true }, journey.settings, {});
   const { data } = await parseShare(await makeShare(exported, 'view', '1.4.0-dev.3'));
   assert.deepEqual(data.stores.capsules?.map(c => c.id), ['ready']);
-  assert.deepEqual(componentDesign('documents', data.stores.journeys?.[0].settings, { ...settings } as GlobalSettings), {});
+  assert.deepEqual(componentDesign('documents', data.stores.journeys?.[0].settings, settings), {});
 });

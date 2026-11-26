@@ -96,6 +96,14 @@ try {
     await page.locator('.theme-chip.on').filter({ hasText: label }).waitFor();
     await go(trip);
     await shot(name);
+    for (const viewport of [{ width: 320, height: 568 }, { width: 430, height: 932 }]) {
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(200);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+      if (overflow) throw new Error(`Horizontal overflow: ${name} at ${viewport.width}×${viewport.height}`);
+      console.log(`${name}: no horizontal overflow at ${viewport.width}×${viewport.height}`);
+    }
+    await page.setViewportSize(options.viewport);
   }
   await go(trip + '/music');
   await page.getByLabel('Tên danh sách phát').fill('Synthetic playlist');

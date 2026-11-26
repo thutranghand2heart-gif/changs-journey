@@ -87,6 +87,26 @@ try {
     await b.locator('.tree-art img[src^="blob:"]').waitFor();
     await b.locator('.bg-layer img[src^="blob:"]').waitFor();
     await b.locator('[data-testid="sleigh-thumb"] img[src^="blob:"]').waitFor();
+    const tripId = decodeURIComponent(trip.split('/').at(-1));
+    const restored = await b.evaluate(id => new Promise((resolve, reject) => {
+      const open = indexedDB.open('chang-journeys');
+      open.onsuccess = () => {
+        const db = open.result;
+        const get = db.transaction('journeys').objectStore('journeys').get(id);
+        get.onsuccess = () => { const { settings } = get.result; resolve({ flight: settings.flight, seasonal: settings.seasonal, tree: settings.treeArt }); db.close(); };
+        get.onerror = () => reject(get.error);
+      };
+      open.onerror = () => reject(open.error);
+    }), tripId);
+    assert.deepEqual(restored.flight, { speed: 1.2, range: 1.1, size: 1.1 });
+    assert.deepEqual(restored.seasonal.effects.snow, { density: .8, opacity: .8 });
+    assert.equal(restored.tree.dx, 5);
+    assert.equal(restored.tree.opacity, .6);
+    await route(b, trip + '/magic');
+    await b.getByTestId('flight-loop').click();
+    await b.getByTestId('magical-flight').waitFor();
+    await b.getByTestId('flight-stop').click();
+    await b.getByTestId('magical-flight').waitFor({state: 'hidden'});
     for (const [path, selector] of [
       ['/journey','.day-card-main'], ['/pose','.pose-card'], ['/food','.stamp'],
       ['/memories/book','.memory-card'], ['/memories/gallery','.photo-grid img'], ['/memories/keepsakes','.memory-card'],
