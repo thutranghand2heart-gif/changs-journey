@@ -24,7 +24,11 @@ const r = await build({
 });
 
 cpSync('public', 'dist', { recursive: true });
-const hash = createHash('sha256').update(readFileSync('dist/app.js')).update(readFileSync('dist/app.css')).digest('hex').slice(0, 10);
+const digest = createHash('sha256');
+for (const file of readdirSync('dist', { recursive: true }).sort()) {
+  if (statSync('dist/' + file).isFile()) digest.update(file).update(readFileSync('dist/' + file));
+}
+const hash = digest.digest('hex').slice(0, 10);
 const version = JSON.parse(readFileSync('package.json', 'utf8')).version;
 for (const f of ['dist/index.html', 'dist/sw.js']) writeFileSync(f, readFileSync(f, 'utf8').replaceAll('__BUILD__', hash).replaceAll('__APP_VERSION__', version));
 

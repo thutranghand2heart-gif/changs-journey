@@ -2,7 +2,7 @@
 const VERSION = '__BUILD__';
 const APP_VERSION = '__APP_VERSION__';
 const CACHE = 'chang-shell-' + VERSION;
-const SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/xmas-skyline-emblem.svg'];
+const SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png', './icons/xmas-skyline-emblem.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(
@@ -21,38 +21,17 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // never cache third-party (Amap, weather…)
-  if (req.mode === 'navigate') {
-    // network first for the page, fall back to the cached shell when offline
-    e.respondWith(
-      fetch(req)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put('./index.html', copy));
-          return res;
-        })
-        .catch(() => caches.match('./index.html').then((r) => r || caches.match('./'))),
-    );
-    return;
-  }
-  // assets: exact (versioned) cache hit → network → any cached copy (offline). An update therefore never mixes
-  // a new page with old scripts, and offline still works. User data lives in IndexedDB and is never touched here.
-  e.respondWith(
-    caches.match(req).then(
-      (hit) =>
-        hit ||
-        fetch(req)
-          .then((res) => {
-            if (res.ok && res.type === 'basic') {
-              const copy = res.clone();
-              caches.open(CACHE).then((c) => c.put(req, copy));
-            }
-            return res;
-          })
-          .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || Response.error())),
-    ),
-  );
+  const scope = new URL(self.registration.scope);
+  const shellUrls = new Set(SHELL.map((path) => new URL(path, scope).href));
+  const lookup = new URL(url);
+  lookup.search = '';
+  if (!shellUrls.has(lookup.href)) return;
+  const cacheKey = req.mode === 'navigate' && (lookup.href === scope.href || lookup.pathname.endsWith('/index.html'))
+    ? new URL('./index.html', scope).href : lookup.href;
+  // A controlled page and its core assets always come from the active worker's build.
+  e.respondWith(caches.open(CACHE).then(async (cache) => await cache.match(cacheKey) ?? fetch(req)));
 });
 
 self.addEventListener('message', (e) => {
-  if (e.data === 'version') e.source?.postMessage({ type: 'version', version: APP_VERSION, build: VERSION });
+  if (e.data === 'version') (e.ports[0] ?? e.source)?.postMessage({ type: 'version', version: APP_VERSION, build: VERSION });
 });

@@ -1,4 +1,9 @@
 {
+  "{0}: ảnh, thiết kế và nhạc": "{0}: photos, design and music",
+  "{0}/{1} tệp · {2} MB trên máy": "{0}/{1} files · {2} MB on this device",
+  "Dung lượng bộ nhớ": "Storage space",
+  "Đã dùng {0} MB / khoảng {1} MB": "{0} MB used / about {1} MB",
+  "Không thể hoàn tất kiểm tra bộ nhớ.": "Could not complete the storage check.",
   "Bản sao có thể sửa": "Editable copy",
   "Chia sẻ cá nhân": "Personal Share",
   "Chế độ của người nhận": "Recipient mode",

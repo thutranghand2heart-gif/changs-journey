@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Activity, Attachment, Day, Journey } from '../../db/schema';
+import type { Activity, Attachment, BlobRecord, Day, Journey } from '../../db/schema';
 import * as db from '../../db/idb';
 import { readBlob } from '../../db/repo';
 import { PageHeader, queryParam } from '../../ui/core';
@@ -11,7 +11,7 @@ import { artBlob, getArtwork } from '../../lib/artwork';
 type Status = 'ok' | 'missing' | 'warn' | 'na';
 interface Row { label: string; status: Status; detail: string }
 
-const SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest'];
+const SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png', './icons/xmas-skyline-emblem.svg'];
 
 async function check(journeyId: string | null): Promise<Row[]> {
   const rows: Row[] = [];
@@ -21,9 +21,30 @@ async function check(journeyId: string | null): Promise<Row[]> {
     const reg = await navigator.serviceWorker.getRegistration().catch(() => undefined);
     let cached = 0;
     try {
-      for (const u of SHELL) if (await caches.match(new URL(u, location.href).href)) cached++;
+      const worker = reg?.active;
+      if (worker) {
+        const scope = reg.scope;
+        const channel = new MessageChannel();
+        const current = await new Promise<string | undefined>(resolve => {
+          const timer = setTimeout(() => { channel.port1.close(); resolve(undefined); }, 800);
+          channel.port1.onmessage = event => {
+            clearTimeout(timer);
+            channel.port1.close();
+            resolve(event.data?.type === 'version' ? event.data.build : undefined);
+          };
+          worker.postMessage('version', [channel.port2]);
+        });
+        const cacheName = 'chang-shell-' + current;
+        if (current && await caches.has(cacheName)) {
+          const cache = await caches.open(cacheName);
+          for (const url of SHELL) {
+            const response = await cache.match(new URL(url, scope));
+            if (response?.ok && (await response.arrayBuffer()).byteLength) cached++;
+          }
+        }
+      }
     } catch { /* caches unavailable */ }
-    const ok = !!reg?.active && cached >= 4;
+    const ok = !!reg?.active && cached === SHELL.length;
     rows.push({ label: t('Vỏ ứng dụng đã lưu cache'), status: ok ? 'ok' : 'missing', detail: ok ? t('Service worker hoạt động · {0}/{1} tệp lõi trong cache', cached, SHELL.length) : t('Service worker: {0} · {1}/{2} tệp lõi trong cache. Hãy mở ứng dụng một lần khi có mạng rồi kiểm tra lại.', reg?.active ? t('có') : t('chưa'), cached, SHELL.length) });
   }
   // 2. Essential data
@@ -31,7 +52,7 @@ async function check(journeyId: string | null): Promise<Row[]> {
   for (const j of journeys) {
     const days = await db.getAll<Day>('days', j.id);
     const acts = await db.getAll<Activity>('activities', j.id);
-    rows.push({ label: t('{0}: lịch trình', j.title), status: days.length ? 'ok' : 'missing', detail: t('{0} ngày · {1} hoạt động đọc được từ bộ nhớ máy', days.length, acts.length) });
+    rows.push({ label: t('{0}: lịch trình', j.title), status: days.length ? 'ok' : j.shareMode ? 'na' : 'missing', detail: t('{0} ngày · {1} hoạt động đọc được từ bộ nhớ máy', days.length, acts.length) });
     if (j.hotel) rows.push({ label: t('{0}: khách sạn', j.title), status: j.hotel.addressZh || j.hotel.addressEn ? 'ok' : 'missing', detail: j.hotel.addressZh ?? j.hotel.addressEn ?? t('thiếu địa chỉ') });
     const atts = await db.getAll<Attachment>('attachments', j.id);
     let readable = 0;
@@ -64,6 +85,45 @@ async function check(journeyId: string | null): Promise<Row[]> {
       rows.push({ label: t('{0}: nhãn dán đếm ngược', j.title), status: r && r.blob.size > 0 ? 'ok' : 'missing', detail: r ? t('Đọc được từ bộ nhớ máy') : t('Không đọc được') });
     }
   }
+  for (const journey of journeys) {
+    const blobs = await db.getAll<BlobRecord>('blobs', journey.id);
+    const referenced = new Set<string>();
+    const settings = journey.settings;
+    const settingsIds = [
+      settings.coverBlobId, settings.countdownStickerBlobId, settings.treeArt?.blobId,
+      ...settings.rotateBackgrounds, ...Object.values(settings.backgrounds).map(item => item?.blobId),
+      ...Object.values(settings.sharedArtwork ?? {}).flatMap(asset => Object.values(asset.files)),
+      ...(settings.music?.playlists ?? []).flatMap(list => list.tracks.map(track => track.blobId)),
+    ];
+    for (const id of settingsIds) if (id) referenced.add(id);
+    for (const store of ['activities', 'memories', 'storypages', 'food', 'poses', 'postcards', 'capsules'] as const) {
+      for (const record of await db.getAll<Record<string, any>>(store, journey.id)) {
+        for (const key of ['blobIds', 'photoBlobIds', 'refBlobIds']) {
+          for (const id of record[key] ?? []) referenced.add(id);
+        }
+        if (record.blobId) referenced.add(record.blobId);
+        for (const layer of record.layers ?? []) if (layer.blobId) referenced.add(layer.blobId);
+      }
+    }
+    const available = new Map(blobs.map(blob => [blob.id, blob]));
+    let bytes = 0;
+    let missing = 0;
+    for (const id of referenced) {
+      const blob = available.get(id) ?? await db.get<BlobRecord>('blobs', id);
+      const size = blob?.data instanceof Blob ? blob.data.size : blob?.data?.byteLength;
+      if (size && blob && (blob.encrypted || blob.size === size)) bytes += size;
+      else missing++;
+    }
+    rows.push({ label: t('{0}: ảnh, thiết kế và nhạc', journey.title), status: missing ? 'missing' : 'ok',
+      detail: t('{0}/{1} tệp · {2} MB trên máy', referenced.size - missing, referenced.size, (bytes / 1024 ** 2).toFixed(2)) });
+  }
+  try {
+    const estimate = await navigator.storage?.estimate();
+    if (estimate?.quota && estimate.usage !== undefined) {
+      rows.push({ label: t('Dung lượng bộ nhớ'), status: estimate.usage / estimate.quota > .8 ? 'warn' : 'ok',
+        detail: t('Đã dùng {0} MB / khoảng {1} MB', (estimate.usage / 1024 ** 2).toFixed(1), (estimate.quota / 1024 ** 2).toFixed(0)) });
+    }
+  } catch { /* system may hide this estimate */ }
   rows.push({ label: t('Câu nói du lịch & khẩn cấp'), status: 'ok', detail: t('{0} câu đóng gói sẵn trong ứng dụng (cần vỏ ứng dụng đã cache để dùng offline)', PHRASES.length) });
   rows.push({ label: t('Thông tin khẩn cấp (110 / 120 / 119)'), status: 'ok', detail: t('Đóng gói sẵn trong ứng dụng') });
   // 3. Backups
@@ -82,7 +142,9 @@ export function OfflinePage() {
   const jid = queryParam('j');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
-  const run = () => (setRows(null), check(jid).then(setRows));
+  const run = () => (setRows(null), check(jid).then(setRows).catch(() => setRows([
+    { label: t('Kiểm tra sẵn sàng offline'), status: 'missing', detail: t('Không thể hoàn tất kiểm tra bộ nhớ.') },
+  ])));
   useEffect(() => {
     run();
     const f = () => setOnline(navigator.onLine);

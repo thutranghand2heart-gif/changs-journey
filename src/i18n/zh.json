@@ -1,4 +1,9 @@
 {
+  "{0}: ảnh, thiết kế và nhạc": "{0}：照片、设计和音乐",
+  "{0}/{1} tệp · {2} MB trên máy": "{0}/{1} 个文件 · 本机 {2} MB",
+  "Dung lượng bộ nhớ": "存储空间",
+  "Đã dùng {0} MB / khoảng {1} MB": "已用 {0} MB / 约 {1} MB",
+  "Không thể hoàn tất kiểm tra bộ nhớ.": "无法完成存储检查。",
   "Bản sao có thể sửa": "可编辑副本",
   "Chia sẻ cá nhân": "个人分享",
   "Chế độ của người nhận": "接收者模式",

@@ -13,3 +13,12 @@ tests/e2e/results.json
 *.changjourney.json
 !tests/fixtures/demo-journey.changjourney.json
 tests/e2e/v101-results.json
+
+# Private travel share packages and audio
+*.changshare
+*.mp3
+*.m4a
+*.aac
+*.wav
+*.ogg
+*.flac
