@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { LuImage, LuPenLine } from 'react-icons/lu';
+import { useEffect, useRef, useState } from 'react';
+import { LuImage, LuMaximize2, LuMove, LuPenLine } from 'react-icons/lu';
 import type { BlobRecord, ComponentDesign, DesignMap, Journey } from '../../db/schema';
 import { db, defaultJourneySettings, readBlob, saveFileAsBlob, saveSettings, updateJourneySettings } from '../../db/repo';
 import { componentDesign } from '../../lib/design';
@@ -11,7 +11,7 @@ import { APP_VERSION } from '../../ui/UpdateNotice';
 import { downloadBlob, uid } from '../../lib/util';
 import { useArtwork } from '../../ui/art';
 import { useApp } from '../../ui/app-context';
-import { Field, pickFiles, useToast } from '../../ui/core';
+import { Field, pickFiles, queryParam, useToast } from '../../ui/core';
 import { DesignVisual, designStyle } from '../../ui/design';
 import { useJourney } from '../journey/JourneyShell';
 
@@ -35,8 +35,10 @@ export function ComponentStudio() {
   const preset = settings.designPresets?.find(item => item.id === presetId);
 
   const targets: Record<string, string> = {
-    timeline: t('Thẻ lịch trình'), hotel: t('Khách sạn'), library: t('Thư viện tính năng'),
+    countdown: t('🛷 Nhãn dán đếm ngược'), timeline: t('Thẻ lịch trình'), hotel: t('Khách sạn'), library: t('Thư viện tính năng'),
     'wallet:flight': t('Chuyến bay'), 'wallet:train': t('Tàu'), 'wallet:hotel': t('Khách sạn'), 'wallet:ticket': t('Vé tham quan'), 'wallet:other': t('Tài liệu khác'),
+    'wallet:reservation': t('Đặt chỗ'), 'wallet:qr': t('Mã QR'), 'wallet:receipt': t('Biên lai'),
+    'wallet:confirmation': t('Xác nhận'), 'wallet:immigration': t('Nhập cảnh'),
     documents: t('Giấy tờ'), immigration: t('Thẻ nhập cảnh'), emergency: t('Khẩn cấp'),
     'tab-home': t('home'), 'tab-journey': t('journey'), 'tab-map': t('map'), 'tab-pose': t('pose'), 'tab-wallet': t('wallet'),
     'shortcut:memories': t('Kỷ niệm'), 'shortcut:budget': t('Ngân sách'), 'shortcut:food': t('Food Passport'), 'shortcut:language': t('Ngôn ngữ'),
@@ -45,6 +47,12 @@ export function ComponentStudio() {
     'library:memories/book': t('Memory Book'), 'library:memories/gallery': t('Gallery'), 'library:storybook': t('Storybook'),
     'library:memories/keepsakes': t('Keepsakes'), 'library:postcards': t('Bưu thiếp'), 'library:food': t('Food Passport'),
     'library:magic': t('Advent · Quả cầu tuyết · Chuyến bay của Chang'), 'library:/vault': t('Két riêng tư'), 'library:/backup': t('Sao lưu & khôi phục'),
+    'library:frames': t('Khung ảnh kỷ niệm'), 'library:memories/new': t('Viết kỷ niệm'), 'library:capsules': t('Hộp thời gian'),
+    'library:ending': t('Trang kết'), 'library:export': t('Xuất kỷ niệm'), 'library:budget': t('Ngân sách'),
+    'library:weather': t('Thời tiết & trang phục'), 'library:checklist': t('Checklist'), 'library:language': t('Trợ lý ngôn ngữ'),
+    'library:/translate': t('Dịch nội dung bạn nhập'), 'library:search': t('Tìm kiếm'), 'library:appearance': t('Giao diện & ảnh nền'),
+    'library:/artwork': t('Artwork'), 'library:music': t('Xưởng âm nhạc'), 'library:share': t('Chia sẻ cá nhân'),
+    'library:/offline': t('Sẵn sàng offline'),
     'library:travel-doc': t('Thẻ nhập cảnh'), 'library:emergency': t('Khẩn cấp'), 'library:transport': t('Di chuyển'),
   };
 
@@ -122,15 +130,52 @@ export function ComponentStudio() {
     finally { setBusy(false); }
   };
 
+  const requested = queryParam('component');
+  useEffect(() => {
+    if (!requested || !Object.prototype.hasOwnProperty.call(targets, requested)) return;
+    setScope('component');
+    setTarget(requested);
+    setDraft(js.componentOverrides?.[requested] ?? {});
+    const frame = requestAnimationFrame(() => document.getElementById('component-studio')?.scrollIntoView());
+    return () => cancelAnimationFrame(frame);
+  }, [requested, journey.id]);
+
+  const drag = useRef<{ draft: ComponentDesign; x: number; y: number } | null>(null);
+  const gesture = (resize: boolean) => ({
+    onPointerDown: (event: PointerEvent) => {
+      if (!draft) return;
+      (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+      drag.current = { draft, x: event.clientX, y: event.clientY };
+      setPrevious(draft);
+    },
+    onPointerMove: (event: PointerEvent) => {
+      const start = drag.current;
+      if (!start) return;
+      const dx = event.clientX - start.x, dy = event.clientY - start.y;
+      const prior = start.draft;
+      const limit = (value: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, value)));
+      if (!resize) {
+        setDraft({ ...prior, x: limit((prior.x ?? 0) + dx, -20, 20), y: limit((prior.y ?? 0) + dy, -20, 20) });
+        return;
+      }
+      const oldWidth = prior.width ?? 36, oldHeight = prior.height ?? 36;
+      const width = limit(oldWidth + dx, 12, 90);
+      const height = limit(prior.lockRatio ? oldHeight * width / oldWidth : oldHeight + dy, 12, 90);
+      setDraft({ ...prior, width, height });
+    },
+    onPointerUp: () => { drag.current = null; },
+    onPointerCancel: () => { drag.current = null; },
+  });
+
   const numbers = [
     ['width', t('Chiều rộng'), 12, 90], ['height', t('Chiều cao'), 12, 90], ['x', t('Ngang'), -20, 20],
     ['y', t('Dọc'), -20, 20], ['gap', t('Khoảng cách'), 0, 24], ['rotation', t('Góc xoay'), -180, 180],
     ['opacity', t('Độ trong suốt'), .15, 1], ['radius', t('Bo góc'), 0, 32], ['order', t('Thứ tự hiển thị'), -10, 10],
   ] as const;
-  const required = target.startsWith('tab-') || target.startsWith('wallet:') || ['timeline', 'hotel', 'library'].includes(target) || ['documents', 'immigration', 'emergency', 'library:travel-doc', 'library:emergency'].includes(target);
+  const required = target.startsWith('tab-') || target.startsWith('wallet:') || ['countdown', 'timeline', 'hotel', 'library', 'library:appearance'].includes(target) || ['documents', 'immigration', 'emergency', 'library:travel-doc', 'library:emergency'].includes(target);
   const sample = draft ?? componentDesign(target, js, settings);
 
-  return <section className="card stack-s">
+  return <section id="component-studio" className="card stack-s">
     <h4>{t('Tùy chỉnh thành phần')}</h4>
     <Field label={t('Phạm vi áp dụng')}><select value={scope} disabled={!!draft} onChange={(event: any) => setScope(event.target.value)}>
       <option value="component">{t('Ưu tiên thành phần')}</option><option value="trip">{t('Chuyến đi')}</option>
@@ -142,6 +187,10 @@ export function ComponentStudio() {
     <div className="design-sample glass-card" style={designStyle(sample)}>
       <DesignVisual design={sample} fallback={<LuImage size={26} />} />
       <span>{sample.label || targets[target]}</span>
+      {draft && <div className="design-handles">
+        <button className="btn small" aria-label={t('Kéo thành phần')} {...gesture(false)}><LuMove size={16} /></button>
+        <button className="btn small" aria-label={t('Kéo để đổi kích thước')} {...gesture(true)}><LuMaximize2 size={16} /></button>
+      </div>}
     </div>
     {!draft ? <button className="btn small" onClick={() => { setDraft(map[target] ?? {}); setPrevious(null); }}><LuPenLine size={16} /> {t('edit')}</button> : <>
       <button className="btn small" onClick={importImage}>{t('Nhập ảnh')}</button>
@@ -154,6 +203,7 @@ export function ComponentStudio() {
         <input type="number" min={min} max={max} step={key === 'opacity' ? '.05' : '1'} value={draft[key] ?? ''}
           onChange={(event: any) => change({ [key]: event.target.value === '' ? undefined : Math.max(min, Math.min(max, Number(event.target.value))) })} />
       </Field>)}
+      <label><input type="checkbox" checked={!!draft.lockRatio} onChange={(event: any) => change({ lockRatio: event.target.checked })} /> {t('Khóa tỷ lệ')}</label>
       <Field label={t('Màu nền')}><input type="color" value={draft.background ?? '#103b31'} onChange={(event: any) => change({ background: event.target.value })} /></Field>
       <Field label={t('Màu viền')}><input type="color" value={draft.border ?? '#d5b477'} onChange={(event: any) => change({ border: event.target.value })} /></Field>
       <label><input type="checkbox" checked={!!draft.glow} onChange={(event: any) => change({ glow: event.target.checked })} /> {t('Ánh sáng')}</label>

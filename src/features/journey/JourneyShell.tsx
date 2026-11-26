@@ -1,9 +1,9 @@
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 import { LuHouse, LuBookOpen, LuMap, LuCamera, LuWallet } from 'react-icons/lu';
 import type { Activity, Day, Journey, Place } from '../../db/schema';
 import * as db from '../../db/idb';
 import { go, useLive } from '../../ui/core';
-import { DesignButton, useComponentDesign } from '../../ui/design';
+import { DesignButton, DesignEditMode, useComponentDesign } from '../../ui/design';
 import { ArtIcon, JourneyArtwork } from '../../ui/art';
 import { seasonalTheme, themeStyle, tokensFor } from '../../lib/themes';
 import { t } from '../../lib/i18n';
@@ -40,6 +40,7 @@ const SKY_TABS = ['journey', 'magic', 'map'];
 export function JourneyShell({ id, tab, children }: { id: string; tab: string; children: (d: JourneyData) => ReactNode }) {
   const [saved, loaded, err] = useLive(() => load(id), [id], null as JourneyData | null);
   const { reduced, settings: gs } = useApp();
+  const [editing, setEditing] = useState(false);
   if (!loaded) return <div className="page center muted">{t('Đang mở nhật ký…')}</div>;
   if (err) return <div className="page"><p className="error">{t('Lỗi bộ nhớ:')}{' '}{err}</p></div>;
   let data = saved;
@@ -64,19 +65,25 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
     if (d) bg = { blobId: s.rotateBackgrounds[(d.index - 1) % s.rotateBackgrounds.length], posX: 50, posY: 50, zoom: 1, darken: 0.4, blur: 0, ...(s.backgrounds.home ? { posX: s.backgrounds.home.posX, posY: s.backgrounds.home.posY, darken: s.backgrounds.home.darken, blur: s.backgrounds.home.blur } : {}) };
   }
   const primary = TABS.some((x) => x.key === tab);
+  const treeLayer = s.treeArt?.placement === 'journey' && <div className={`tree-stage tree-layer-${s.treeArt.layer ?? 'back'}`} style={{ width: `${86 * (s.treeArt.scale ?? 1)}vw` }} aria-hidden="true"><JourneyTree journey={data.journey} animate={!reduced && s.animations === 'full'} lights={s.decorations} /></div>;
   return (
     <Ctx.Provider value={data}>
+      <DesignEditMode.Provider value={editing && data.journey.shareMode !== 'view'}>
       <JourneyArtwork.Provider value={s.sharedArtwork ? { id: 'artwork', assets: s.sharedArtwork } : null}>
       <div className={`journey-root theme-${s.theme} font-${s.fontStyle}`} style={themeStyle(tk, s.fontStyle)}>
         {bg && primary && <BgLayer bg={bg} />}
+        {s.treeArt?.layer !== 'front' && treeLayer}
         {/* V1.3: the celestial sky also on the other emerald pages (Home draws its own above the tree layer) */}
         {!s.seasonal && SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
-        {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-doc' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} />}
-        {s.treeArt?.placement === 'journey' && <div className="tree-stage" style={{ width: `${86 * (s.treeArt.scale ?? 1)}vw` }} aria-hidden="true"><JourneyTree journey={data.journey} animate={!reduced && s.animations === 'full'} lights={s.decorations} /></div>}
+        {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-doc' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} tab={tab} />}
+        {s.treeArt?.layer === 'front' && treeLayer}
         <div className="journey-content">{children(data!)}</div>
+        {data.journey.shareMode !== 'view' && (editing || !tab || tab === 'appearance') && <button type="button" aria-pressed={editing} className="btn small design-mode-toggle"
+          onClick={() => setEditing(!editing)}>{editing ? t('Thoát chỉnh thiết kế') : t('Chỉnh thiết kế')}</button>}
         <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />
       </div>
       </JourneyArtwork.Provider>
+      </DesignEditMode.Provider>
     </Ctx.Provider>
   );
 }
@@ -93,6 +100,6 @@ function DesignedTab({ item, active, id, xmas }: { item: typeof TABS[number]; ac
   const Icon = item.icon;
   const design = useComponentDesign('tab-' + item.label);
   const fallback = xmas ? <ArtIcon id={TAB_ART[item.key]} active={active} size={38} fallback={<Icon size={21} />} /> : <Icon size={21} />;
-  return <DesignButton design={design} className={active ? 'on' : ''} fallback={fallback} label={t(item.label)} active={active} essential
+  return <DesignButton target={'tab-' + item.label} design={design} className={active ? 'on' : ''} fallback={fallback} label={t(item.label)} active={active} essential
     onClick={() => go(`/j/${id}${item.key ? '/' + item.key : ''}`)} />;
 }

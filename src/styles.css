@@ -869,3 +869,21 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .design-visual { display: inline-grid; place-items: center; max-width: 100%; pointer-events: none; }
 .design-visual img { display: block; width: 100%; height: 100%; max-width: 100%; max-height: 90px; object-fit: contain; }
 .design-sample { min-height: 80px; display: grid; place-items: center; }
+
+.seasonal-canvas { position: absolute; inset: 0; }
+.seasonal-preview.sky-layer { position: relative; height: 230px; border-radius: 12px; background: var(--bg); z-index: 0; }
+.seasonal-preview .seasonal-particles, .seasonal-preview .snow-canvas { position: absolute; width: 100%; height: 100%; }
+
+.design-mode-toggle { position: fixed; z-index: 8; right: 12px; bottom: calc(var(--safe-b) + 112px); }
+.design-edit-target, .design-anchor, .design-sample { position: relative; }
+.design-edit-target > button:first-child { width: 100%; }
+.tabbar .design-edit-target { flex: 1; min-width: 44px; height: 100%; }
+.design-pencil { position: absolute; inset: 2px 2px auto auto; z-index: 2; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--accent); background: var(--bg); color: var(--text); }
+.tabbar .design-pencil { width: 30px; min-width: 30px; height: 30px; inset: -25px 0 auto auto; background: var(--bg); }
+.design-handles { display: flex; gap: 6px; }
+.design-handles button { touch-action: none; }
+.tree-design-preview > .tree-resize { left: auto; right: 8px; }
+.tree-stage.tree-layer-front { z-index: 0; }
+.journey-root > .tree-layer-back { z-index: 0; }
+.journey-root:has(> .tree-layer-front) > .seasonal-sky { z-index: 0; }
+.journey-root > .tree-layer-front { z-index: 0; }

@@ -1,3 +1,5 @@
+import { useApp } from '../../ui/app-context';
+import { SeasonalSky } from '../../art/SeasonalSky';
 import { useMemo, useRef, useState } from 'react';
 import type { FoodEntry, Memory, ThemeId, TreeDesign, WalletDoc } from '../../db/schema';
 import { saveFileAsBlob, updateJourneySettings } from '../../db/repo';
@@ -54,7 +56,7 @@ export function FeatureLibrary() {
 function LibraryLink({ path, id, label, icon: Icon, art }: { path: string; id: string; label: string; icon: any; art: string | null }) {
   const design = useComponentDesign(`library:${id}`);
   const fallback = art ? <span className="feat-ic art"><ArtIcon id={art} size={48} fallback={<Icon size={22} />} /></span> : <span className="feat-ic line" aria-hidden="true"><Icon size={22} strokeWidth={1.6} /></span>;
-  return <DesignButton design={design} className="feat" fallback={fallback} label={label} onClick={() => go(path)}
+  return <DesignButton target={`library:${id}`} design={design} className="feat" fallback={fallback} label={label} onClick={() => go(path)}
     essential={['travel-doc', 'emergency', 'appearance'].includes(id)} />;
 }
 
@@ -147,6 +149,11 @@ export function AppearancePage() {
 function SeasonalSettings() {
   const { journey } = useJourney();
   const config = journey.settings.seasonal;
+  const [effect, selectEffect] = useState<'snow' | 'stars' | 'dust' | 'sakura' | 'flamboyant' | 'leaves'>('snow');
+  const [preview, setPreview] = useState(false);
+  const { reduced } = useApp();
+  const layer = config?.effects?.[effect];
+  const saveLayer = (patch: Partial<NonNullable<typeof layer>>) => update({ effects: { ...config?.effects, [effect]: { ...layer, ...patch } } });
   const layers = activeEffects(journey.settings.theme, config?.layers);
   const update = (patch: Partial<NonNullable<typeof config>>) => updateJourneySettings(journey.id, { seasonal: { ...config, ...patch } });
   const labels = { snow: t('Tuyết'), stars: t('Sao băng'), dust: t('Bụi sao vàng'), sakura: t('Cánh hoa anh đào'), flamboyant: t('Hoa phượng đỏ'), leaves: t('Lá mùa thu') };
@@ -155,6 +162,7 @@ function SeasonalSettings() {
     { key: 'speed', label: t('Tốc độ'), min: .4, max: 2, fallback: 1 },
     { key: 'size', label: t('Kích thước'), min: .5, max: 2, fallback: 1 },
     { key: 'wind', label: t('Hướng gió'), min: -2, max: 2, fallback: 0 },
+    { key: 'opacity', label: t('Độ trong suốt'), min: .1, max: 1, fallback: 1 },
   ] as const;
   return <section className="card stack-s">
     <h4>{t('Hiệu ứng theo mùa')}</h4>
@@ -167,9 +175,17 @@ function SeasonalSettings() {
       const effect = key as keyof typeof labels;
       return <label className="toggle-row" key={effect}><input type="checkbox" checked={layers[effect]} onChange={(e: any) => update({ layers: { ...config?.layers, [effect]: e.target.checked } })} /> {label}</label>;
     })}
+    <Field label={t('Lớp hiệu ứng')}><select value={effect} onChange={(e: any) => selectEffect(e.target.value)}>
+      {Object.entries(labels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select></Field>
+    <Field label={t('Phạm vi áp dụng')}><select value={layer?.scope ?? 'journey'} onChange={(e: any) => saveLayer({ scope: e.target.value })}>
+      <option value="home">{t('home')}</option><option value="tabs">{t('Năm tab chính')}</option><option value="journey">{t('Nền toàn chuyến đi')}</option>
+    </select></Field>
     {ranges.map(({ key, label, min, max, fallback }) => <Field key={key} label={label}>
-      <input type="range" min={min} max={max} step=".05" value={config?.[key] ?? fallback} onChange={(e: any) => update({ [key]: Number(e.target.value) })} />
+      <input type="range" min={min} max={max} step=".05" value={layer?.[key] ?? (key === 'opacity' ? undefined : config?.[key]) ?? fallback} onChange={(e: any) => saveLayer({ [key]: Number(e.target.value) })} />
     </Field>)}
+    <button className="btn small" disabled={reduced} onClick={() => setPreview(!preview)}>{preview ? t('close') : t('Xem trước')}</button>
+    {preview && !reduced && <SeasonalSky settings={journey.settings} economy preview />}
   </section>;
 }
 
@@ -212,6 +228,7 @@ function TreePlacement() {
   const [previous, setPrevious] = useState<TreeDesign | null>(null);
   const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
   const committed = j.settings.treeArt ?? {};
+  const resize = useRef<{ x: number; y: number; value: TreeDesign } | null>(null);
   const update = (patch: Partial<TreeDesign>) => {
     if (!draft) return;
     setPrevious(draft);
@@ -247,6 +264,19 @@ function TreePlacement() {
             const clamp = (value: number) => Math.max(-70, Math.min(70, Math.round(value)));
             setDraft({ ...draft, dx: clamp(start.dx + (event.clientX - start.x) / 2), dy: clamp(start.dy + (event.clientY - start.y) / 2) });
           }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}><LuPenLine size={16} /></button>
+          <button className="btn small tree-resize" aria-label={t('Kéo để đổi kích thước')} onPointerDown={(event: PointerEvent) => {
+            (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+            setPrevious(draft);
+            resize.current = { x: event.clientX, y: event.clientY, value: draft };
+          }} onPointerMove={(event: PointerEvent) => {
+            const start = resize.current;
+            if (!start) return;
+            const clamp = (value: number) => Math.min(1.6, Math.max(.5, value));
+            const w = start.value.scale ?? 1, h = start.value.heightScale ?? 1;
+            const scale = clamp(w + (event.clientX - start.x) / 120);
+            const heightScale = clamp(start.value.locked === false ? h + (event.clientY - start.y) / 120 : h * scale / w);
+            setDraft({ ...start.value, scale, heightScale });
+          }} onPointerUp={() => { resize.current = null; }} onPointerCancel={() => { resize.current = null; }}>↔</button>
         </div>
         <Field label={t('Vị trí hiển thị')}><select value={draft.placement ?? ''} onChange={(e: any) => update({ placement: e.target.value || undefined })}>
           <option value="">{t('Mặc định')}</option>
@@ -254,6 +284,9 @@ function TreePlacement() {
           <option value="fixed">{t('Cố định khi cuộn')}</option>
           <option value="home">{t('Suốt trang chủ')}</option>
           <option value="journey">{t('Nền toàn chuyến đi')}</option>
+        </select></Field>
+        <Field label={t('Thứ tự hiển thị')}><select value={draft.layer ?? 'back'} onChange={(e: any) => update({ layer: e.target.value })}>
+          <option value="back">{t('Sau hiệu ứng')}</option><option value="front">{t('Trước hiệu ứng')}</option>
         </select></Field>
         <Field label={t('Chiều rộng')}><input type="range" min=".5" max="1.6" step=".05" value={draft.scale ?? 1} onChange={(e: any) => {
           const scale = Number(e.target.value);

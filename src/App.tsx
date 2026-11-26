@@ -121,17 +121,18 @@ function Router() {
       return <BackgroundEditor back="/" />;
     case 'j':
       if (!b) return <GlobalHome />;
-      return <JourneyShell id={b} tab={c ?? ''}>{data => data.journey.shareMode === 'view' ? <ViewOnlyRoute tab={c} /> : <JourneyRoute c={c} d={d} e={e} />}</JourneyShell>;
+      return <JourneyShell id={b} tab={c ?? ''}>{data => data.journey.shareMode === 'view' ? <ViewOnlyRoute tab={c} detail={d} /> : <JourneyRoute c={c} d={d} e={e} />}</JourneyShell>;
     default:
       go('/');
       return null;
   }
 }
 
-function ViewOnlyRoute({ tab }: { tab?: string }) {
+function ViewOnlyRoute({ tab, detail }: { tab?: string; detail?: string }) {
   if (!tab) return <JourneyHome viewOnly />;
   if (tab === 'music') return <MusicStudio viewOnly />;
-  return <SharedJourney tab={tab} />;
+  if (tab === 'magic') return <MagicPage viewOnly />;
+  return <SharedJourney tab={tab} detail={detail} />;
 }
 
 function JourneyRoute({ c, d, e }: { c?: string; d?: string; e?: string }) {

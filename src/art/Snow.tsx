@@ -83,10 +83,13 @@ export function Snow({ density = 1, gold = true, burst = 0, stars = true, contro
       };
     });
     type D = { x: number; y: number; r: number; ph: number; vx: number; vy: number };
-    const dust: D[] = gold && (controls?.dust ?? sky.dust) ? Array.from({ length: Math.round(34 * Math.min(2, dens) * area) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 1.6 + Math.random() * 2.4, ph: Math.random() * 6.28, vx: (Math.random() - 0.5) * 0.08, vy: -0.03 - Math.random() * 0.06 })) : [];
+    const dust: D[] = gold && (controls?.dust ?? sky.dust) ? Array.from({ length: Math.round(34 * Math.min(2, dens) * area) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: (1.6 + Math.random() * 2.4) * (controls?.size ?? 1), ph: Math.random() * 6.28, vx: (Math.random() - 0.5) * 0.08 + (controls?.wind ?? 0) * .16, vy: -0.03 - Math.random() * 0.06 })) : [];
     type S = { x: number; y: number; vx: number; vy: number; life: number; max: number; len: number };
     const shooting: S[] = [];
     const useStars = stars && (controls?.stars ?? sky.stars);
+    const twinkles = useStars && controls ? Array.from({ length: Math.min(110, Math.round(65 * dens * area)) }, () => ({
+      x: Math.random() * w, y: Math.random() * h, phase: Math.random() * 6.28, radius: (1 + Math.random() * 1.8) * controls.size,
+    })) : [];
     let nextStar = 400 + Math.random() * 900;
     let raf = 0;
     let last = performance.now();
@@ -105,14 +108,20 @@ export function Snow({ density = 1, gold = true, burst = 0, stars = true, contro
         ctx.globalAlpha = 0.18 + 0.32 * (0.5 + 0.5 * Math.sin(d.ph));
         ctx.drawImage(goldS, d.x - d.r, d.y - d.r, d.r * 2, d.r * 2);
       }
+      for (const star of twinkles) {
+        star.phase += dt * .015;
+        ctx.globalAlpha = .25 + .5 * (.5 + .5 * Math.sin(star.phase));
+        const r = star.radius;
+        ctx.drawImage(white, star.x - r, star.y - r, r * 2, r * 2);
+      }
       // shooting stars
       if (useStars) {
         nextStar -= 16.7 * dt;
         if (nextStar <= 0 && shooting.length < 4) {
           const ang = (Math.PI / 180) * (18 + Math.random() * 28) * (Math.random() < 0.5 ? 1 : -1);
           const v = 7 + Math.random() * 6;
-          const fromLeft = ang > 0;
-          shooting.push({ x: fromLeft ? Math.random() * w * 0.7 : w * 0.3 + Math.random() * w * 0.7, y: Math.random() * h * 0.7, vx: Math.cos(ang) * v * (fromLeft ? 1 : -1), vy: Math.abs(Math.sin(ang)) * v, life: 0, max: 38 + Math.random() * 30, len: 60 + Math.random() * 80 });
+          const fromLeft = controls?.wind ? controls.wind > 0 : ang > 0;
+          shooting.push({ x: fromLeft ? Math.random() * w * 0.7 : w * 0.3 + Math.random() * w * 0.7, y: Math.random() * h * 0.7, vx: Math.cos(ang) * v * (fromLeft ? 1 : -1), vy: Math.abs(Math.sin(ang)) * v, life: 0, max: 38 + Math.random() * 30, len: (60 + Math.random() * 80) * (controls?.size ?? 1) });
           nextStar = (1400 + Math.random() * 2600) / Math.max(0.4, dens);
         }
         for (let i = shooting.length - 1; i >= 0; i--) {

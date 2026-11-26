@@ -1,3 +1,4 @@
+import { DesignPencil, useComponentDesign } from '../../ui/design';
 import { useEffect, useRef, useState } from 'react';
 import type { Journey } from '../../db/schema';
 import { useBlobUrl } from '../../ui/core';
@@ -33,7 +34,8 @@ const reduced = () => document.documentElement.classList.contains('reduce-motion
  * real countdown position.
  */
 export function CountdownSleigh({ journey: j, progress, leftLabel, rightLabel }: { journey: Journey; progress: number; leftLabel: string; rightLabel: string }) {
-  const blobId = j.settings.countdownStickerBlobId;
+  const design = useComponentDesign('countdown');
+  const blobId = design.blobId ?? j.settings.countdownStickerBlobId;
   const { url } = useBlobUrl(blobId);
   const track = useRef<HTMLDivElement | null>(null);
   const [w, setW] = useState(0);
@@ -45,8 +47,8 @@ export function CountdownSleigh({ journey: j, progress, leftLabel, rightLabel }:
   // V1.2.2 geometry — one control, two views of the same progress value p:
   //  • the visual rail spans 88% of the card width, centred, the knob sits at p along it;
   //  • the sticker travels the real free range [0, w − thumbW] at the same p, so it is never clipped at either end.
-  const thumbW = url ? Math.round(Math.min(w || 300, Math.min(300, Math.max(180, w * 0.62)) * (j.settings.stickerScale ?? 1))) : 56;
-  const thumbH = url ? thumbW / aspect : 30;
+  const thumbW = design.width ?? (url ? Math.round(Math.min(w || 300, Math.min(300, Math.max(180, w * 0.62)) * (j.settings.stickerScale ?? 1))) : 56);
+  const thumbH = design.height ?? (url ? thumbW / aspect : 30);
   const maxX = Math.max(0, w - thumbW);
   const cardPad = 16; // .countdown-card horizontal padding — the rail is measured against the whole card
   const railW = Math.max(1, Math.min(w - 8, (w + cardPad * 2) * 0.88));
@@ -100,7 +102,8 @@ export function CountdownSleigh({ journey: j, progress, leftLabel, rightLabel }:
   const settle = drag == null ? 'settle' : '';
 
   return (
-    <div className="sleigh-countdown" data-testid="sleigh-countdown" data-progress={p.toFixed(3)}>
+    <div className="sleigh-countdown design-anchor" data-testid="sleigh-countdown" data-progress={p.toFixed(3)}>
+      <DesignPencil target="countdown" label={t('🛷 Nhãn dán đếm ngược')} />
       <div className="sleigh-track" ref={track} style={{ height: railTop + 22 }}>
         <div className="sleigh-lane" style={{ height: thumbH + 6 }} aria-hidden="true" />
         <div className="sleigh-rail" data-testid="sleigh-rail" style={{ left: railL, width: railW, top: railTop }} {...handlers} onPointerDown={down('rail')}>
@@ -124,13 +127,13 @@ export function CountdownSleigh({ journey: j, progress, leftLabel, rightLabel }:
           type="button"
           className={`sleigh-thumb ${settle}`}
           data-testid="sleigh-thumb"
-          aria-label={t('Xe tuần lộc đếm ngược — kéo để chơi, thả ra sẽ quay về đúng vị trí')}
+          aria-label={design.label || t('Xe tuần lộc đếm ngược — kéo để chơi, thả ra sẽ quay về đúng vị trí')}
           style={{ width: thumbW, height: thumbH, transform: `translateX(${x}px)` }}
           onPointerDown={down('sticker')}
           {...handlers}
         >
           {url ? (
-            <img style={{ opacity: j.settings.stickerOpacity }} src={url} alt="" draggable={false} onLoad={(e: any) => e.target.naturalWidth && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />
+            <img style={{ opacity: design.opacity ?? j.settings.stickerOpacity, transform: `translate(${design.x ?? 0}px, ${design.y ?? 0}px) rotate(${design.rotation ?? 0}deg)` }} src={url} alt="" draggable={false} onLoad={(e: any) => e.target.naturalWidth && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />
           ) : (
             <svg viewBox="0 0 56 30" width="56" height="30" aria-hidden="true">
               <path d="M6 20h34c6 0 9-4 9-9" fill="none" stroke="#D5B477" strokeWidth="2.4" strokeLinecap="round" />

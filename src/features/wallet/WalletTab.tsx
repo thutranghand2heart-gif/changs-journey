@@ -11,7 +11,7 @@ import { makeDocPrivate, readPrivateDoc, vaultUnlocked } from '../../lib/vault';
 import { addAttachmentFromFile, attIds, deleteAttachmentEverywhere, deleteRecord, isBooking, linkAttachments, linkStandaloneInto, newRecord, orphanAttachments, referencesOf, unlinkAttachment } from '../../lib/wallet';
 import { t, tr, getLang } from '../../lib/i18n';
 import { FlightEditor, flightLine } from './FlightEditor';
-import { DesignVisual, designStyle } from '../../ui/design';
+import { DesignPencil, DesignVisual, designStyle } from '../../ui/design';
 import { componentDesign } from '../../lib/design';
 import { useApp } from '../../ui/app-context';
 import { Tx } from '../../ui/contentTx';
@@ -51,7 +51,8 @@ export function WalletTab() {
     const n = attIds(d).length;
     const design = componentDesign('wallet:' + d.category, j.settings, global);
     return (
-      <div key={d.id} className="doc-card glass-card" style={designStyle(design)}>
+      <div key={d.id} className="doc-card glass-card design-anchor" style={designStyle(design)}>
+        <DesignPencil target={'wallet:' + d.category} label={t(DOC_CATS[d.category])} />
         <button className="doc-main" onClick={() => setOpen(d.id)}>
           <span className="doc-ic">{d.privacy === 'private' ? <LuLock /> : <DesignVisual design={design} fallback={DOC_ICON[d.category]} />}</span>
           <span className="grow">

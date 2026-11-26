@@ -14,9 +14,9 @@ const ID = /^[A-Za-z0-9_-]{1,120}$/;
 const PATH = /^(manifest\.json|data\.json|blobs\/[A-Za-z0-9_-]{1,120}\.bin)$/;
 const IMAGE = /^image\/(png|jpeg|webp|gif|avif)$/;
 const AUDIO = /^audio\/(mpeg|mp4|aac|wav|x-wav|ogg|webm|flac)$/;
-const STORES = ['journeys', 'days', 'activities', 'places', 'memories', 'storypages', 'poses', 'food', 'postcards', 'blobs'] as const;
+const STORES = ['journeys', 'days', 'activities', 'places', 'memories', 'storypages', 'poses', 'food', 'postcards', 'docs', 'attachments', 'expenses', 'blobs'] as const;
 export type ShareMode = 'view' | 'editable';
-export interface ShareSelection { design: boolean; music: boolean; itinerary: boolean; memories: boolean; storybook: boolean; poses: boolean; food: boolean; postcards: boolean }
+export interface ShareSelection { design: boolean; music: boolean; itinerary: boolean; memories: boolean; storybook: boolean; poses: boolean; food: boolean; postcards: boolean; identity?: boolean; tickets?: boolean; payments?: boolean }
 interface ShareManifest {
   format: string;
   version: number;
@@ -75,12 +75,58 @@ export function selectShareData(
   stores.places = selection.itinerary ? rows('places') : [];
   stores.memories = stores.memories!.map(row => ({ ...row, dayId: dayIds.has(row.dayId) ? row.dayId : undefined }));
 
+  const sourceDocs = rows('docs');
+  const chosenDocs = sourceDocs.filter(doc => doc.privacy === 'normal' && !doc.encrypted && (
+    selection.identity && ['immigration', 'other'].includes(doc.category)
+    || selection.tickets && ['flight', 'train', 'hotel', 'ticket', 'reservation', 'qr', 'confirmation'].includes(doc.category)
+    || selection.payments && doc.category === 'receipt'
+  ));
+  const chosenIds = new Set(chosenDocs.map(doc => doc.id));
+  const linkedAttachments = new Set(chosenDocs.flatMap(doc => doc.attachmentIds ?? []));
+  const protectedAttachments = new Set(sourceDocs.filter(doc => !chosenIds.has(doc.id)).flatMap(doc => doc.attachmentIds ?? []));
+  const chosenAttachments = rows('attachments').filter(att => linkedAttachments.has(att.id) && !protectedAttachments.has(att.id));
+  const selectedAttachmentIds = new Set(chosenAttachments.map(att => att.id));
+  const protectedBlobs = new Set(sourceDocs.filter(doc => !chosenIds.has(doc.id)).map(doc => doc.blobId));
+  const chosenExpenses = selection.payments ? rows('expenses') : [];
+  const allowedSensitive = new Set([
+    ...chosenAttachments.map(att => att.blobId), ...chosenDocs.map(doc => doc.blobId),
+    ...chosenExpenses.flatMap(expense => expense.receiptBlobIds ?? []),
+  ].filter(id => id && !protectedBlobs.has(id)));
+  const activityIds = new Set(stores.activities!.map(row => row.id));
+  if (selection.identity || selection.tickets || selection.payments) {
+    stores.docs = chosenDocs.map(doc => ({
+      ...doc, attachmentIds: (doc.attachmentIds ?? []).filter((id: string) => selectedAttachmentIds.has(id)),
+      dayId: dayIds.has(doc.dayId) ? doc.dayId : undefined,
+      activityIds: (doc.activityIds ?? []).filter((id: string) => activityIds.has(id)),
+      paymentStatus: selection.payments ? doc.paymentStatus : undefined,
+      // Free-form booking notes may contain other sensitive categories. Only share structured fields.
+      details: '',
+    }));
+    stores.attachments = chosenAttachments;
+    stores.expenses = chosenExpenses.map(expense => ({
+      ...expense, dayId: dayIds.has(expense.dayId) ? expense.dayId : undefined,
+      activityId: activityIds.has(expense.activityId) ? expense.activityId : undefined,
+    }));
+  }
+
+  const allArtwork = journey.settings.sharedArtwork ?? artwork;
+  for (const row of [...stores.storypages!, ...stores.postcards!]) {
+    for (const id of [row.bgAssetId, row.templateId, ...(row.layers ?? []).flatMap((layer: any) => [layer.assetId, layer.frameId])]) {
+      const asset = allArtwork[id];
+      if (asset) {
+        const { packFiles: _packFiles, ...display } = asset;
+        settings.sharedArtwork[asset.id] = display;
+      }
+    }
+  }
   const media = new Map<string, BlobRecord>((source.stores.blobs as BlobRecord[] ?? [])
-    .filter(blob => !blob.encrypted && ((selection.music && AUDIO.test(blob.mime)) || IMAGE.test(blob.mime)))
+    .filter(blob => !blob.encrypted && ((selection.music && AUDIO.test(blob.mime)) || IMAGE.test(blob.mime) ||
+      (blob.mime === 'application/pdf' && allowedSensitive.has(blob.id))))
     .map(blob => [blob.id, blob]));
   const blocked = new Set(rows('attachments').map(row => row.blobId));
-  for (const row of rows('docs')) if (row.blobId) blocked.add(row.blobId);
+  for (const row of sourceDocs) if (row.blobId) blocked.add(row.blobId);
   for (const row of rows('expenses')) for (const id of row.receiptBlobIds ?? []) blocked.add(id);
+  for (const id of allowedSensitive) blocked.delete(id);
   const used = new Set<string>();
   function refs(value: any): any {
     if (Array.isArray(value)) return value.map(refs);
@@ -100,6 +146,11 @@ export function selectShareData(
     return result;
   }
   const clean = refs(stores) as Records;
+  if (clean.attachments) {
+    clean.attachments = clean.attachments.filter(att => att.blobId);
+    const present = new Set(clean.attachments.map(att => att.id));
+    for (const doc of clean.docs ?? []) doc.attachmentIds = doc.attachmentIds.filter((id: string) => present.has(id));
+  }
   clean.blobs = [];
   const blobs = new Map<string, Uint8Array>();
   for (const id of used) {
@@ -165,6 +216,7 @@ export function shareSize(data: Dataset): number {
 export async function makeShare(data: Dataset, mode: ShareMode, appVersion: string, password?: string, purpose?: 'preset') {
   valid(shareSize(data) <= SHARE_LIMIT - 128 && data.blobs.size < 798);
   validateRows(data.stores);
+  valid(!hasSensitiveShare(data.stores) || ((password?.length ?? 0) >= 12 && !purpose));
   const hashes: Record<string, string> = {};
   const zip = new JSZip();
   const payload = new TextEncoder().encode(JSON.stringify(data.stores));
@@ -189,6 +241,10 @@ function checkJson(value: unknown, depth = 0) {
     valid(!['__proto__', 'constructor', 'prototype'].includes(key));
     checkJson(nested, depth + 1);
   }
+}
+
+export function hasSensitiveShare(stores: Records) {
+  return ['docs', 'attachments', 'expenses'].some(store => !!stores[store as StoreName]?.length);
 }
 
 function validateRows(stores: Records) {
@@ -222,6 +278,10 @@ function validateRows(stores: Records) {
       valid(row && typeof row.id === 'string' && ID.test(row.id) && row.journeyId === journey.id && !ids.has(row.id) && !row.encrypted);
       ids.add(row.id);
       if (store === 'memories') valid(row.privacy === 'normal' && typeof row.body === 'string' && Array.isArray(row.photoBlobIds));
+      if (store === 'docs') valid(row.privacy === 'normal' && typeof row.title === 'string' && typeof row.details === 'string' &&
+        Array.isArray(row.attachmentIds) && Array.isArray(row.activityIds));
+      if (store === 'attachments') valid(typeof row.label === 'string' && typeof row.blobId === 'string' && ID.test(row.blobId));
+      if (store === 'expenses') valid(Array.isArray(row.payments) && Array.isArray(row.receiptBlobIds));
       if (store === 'poses') valid(Array.isArray(row.refBlobIds) && Array.isArray(row.activityIds));
       if (store === 'places') valid(typeof row.name === 'string' && Array.isArray(row.aliases));
       if (store === 'food') valid(Array.isArray(row.photoBlobIds) && row.price === undefined && row.expenseId === undefined);
@@ -259,10 +319,18 @@ export async function parseShare(raw: Uint8Array, password?: string, purpose?: '
   valid(json);
   const stores = JSON.parse(decode.decode(json)) as Records;
   validateRows(stores);
+  const sensitive = hasSensitiveShare(stores);
+  valid(!sensitive || (isSealed(raw) && !purpose));
+  const pdfRefs = new Set([
+    ...(stores.attachments ?? []).map(row => row.blobId),
+    ...(stores.docs ?? []).map(row => row.blobId),
+    ...(stores.expenses ?? []).flatMap(row => row.receiptBlobIds),
+  ]);
   const blobs = new Map<string, Uint8Array>();
   for (const row of stores.blobs ?? []) {
     const blob = files.get(`blobs/${row.id}.bin`);
-    valid(blob && blob.byteLength && blob.byteLength === row.size && (IMAGE.test(row.mime) || AUDIO.test(row.mime)));
+    valid(blob && blob.byteLength && blob.byteLength === row.size && (IMAGE.test(row.mime) || AUDIO.test(row.mime) ||
+      (sensitive && pdfRefs.has(row.id) && row.mime === 'application/pdf' && new TextDecoder().decode(blob.subarray(0, 5)) === '%PDF-')));
     blobs.set(row.id, blob);
   }
   valid(blobs.size === files.size - 2);

@@ -21,7 +21,7 @@ const DEFAULT_ADVENT = [
   tr('Một con phố đèn lồng đang chờ bạn.'), tr('Mùa đông thật dịu dàng.'), tr('Hôm nay, hãy ngước nhìn bầu trời.'), tr('Một ngày của riêng mình. 🕯️'), tr('Until we meet again. 🎄'),
 ];
 
-export function MagicPage() {
+export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j } = useJourney();
   const { reduced: systemReduced } = useApp();
   const reduced = systemReduced || j.settings.animations !== 'full';
@@ -143,10 +143,10 @@ export function MagicPage() {
         ) : (
           <>
             <p className="muted small">{t('Chưa có sticker xe tuần lộc của bạn. Thêm sticker trong Giao diện để Chang bay lượn trên màn hình.')}</p>
-            <button className="btn" onClick={() => go(`/j/${j.id}/appearance`)}>{t('Thêm sticker xe tuần lộc')}</button>
+            {!viewOnly && <button className="btn" onClick={() => go(`/j/${j.id}/appearance`)}>{t('Thêm sticker xe tuần lộc')}</button>}
           </>
         )}
-        {stickerUrl && <>
+        {stickerUrl && !viewOnly && <>
           {([
             ['speed', t('Tốc độ')], ['size', t('Kích thước')], ['range', t('Phạm vi bay')],
           ] as const).map(([key, label]) => <Field key={key} label={label}><input type="range" min=".5" max="1.8" step=".05" value={design?.[key] ?? 1} onChange={(event: any) => updateJourneySettings(j.id, { flight: { ...design, [key]: Number(event.target.value) } })} /></Field>)}
@@ -155,12 +155,12 @@ export function MagicPage() {
         {reduced && <p className="muted xsmall">{t('Đã tắt vì đang giảm chuyển động.')}</p>}
       </section>
 
-      <section className="glass-card">
+      {!viewOnly && <section className="glass-card">
         <h3 className="display">{t('Trang trí')}</h3>
         <SkyControls t={t} />
         <label className="toggle-row"><input type="checkbox" checked={j.settings.decorations} onChange={(e: any) => updateJourneySettings(j.id, { decorations: e.target.checked })} /> {' '}{t('Tuyết, sao băng và bụi sao vàng trên các trang Giáng sinh')}</label>
         <button className="link-btn" onClick={() => go(`/j/${j.id}/appearance`)}>{t('Thêm tùy chọn giao diện →')}</button>
-      </section>
+      </section>}
 
       {flight && !reduced && <MagicalFlight blobId={stickerId} mode={flight} design={design} onEnd={() => setFlight(null)} />}
       {shake > 0 && !reduced && <div className="magic-snow"><Snow key={shake} density={0.6} burst={40} /></div>}

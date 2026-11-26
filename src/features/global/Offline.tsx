@@ -94,6 +94,7 @@ async function check(journeyId: string | null): Promise<Row[]> {
       ...[...Object.values(settings.components ?? {}), ...Object.values(settings.componentOverrides ?? {})].map(item => item.blobId),
       ...settings.rotateBackgrounds, ...Object.values(settings.backgrounds).map(item => item?.blobId),
       ...Object.values(settings.sharedArtwork ?? {}).flatMap(asset => Object.values(asset.files)),
+      settings.music?.ambience?.blobId,
       ...(settings.music?.playlists ?? []).flatMap(list => list.tracks.map(track => track.blobId)),
     ];
     for (const id of settingsIds) if (id) referenced.add(id);

@@ -16,7 +16,7 @@ export function JourneyTree({ journey: j, animate, lights }: { journey: Journey;
   const ta = j.settings.treeArt ?? {};
   const { url: custom } = useBlobUrl(ta.blobId);
   const url = custom ?? official;
-  if (!url && !ta.placement) return <ChristmasTree animate={animate} lights={lights} />;
+  if (!url && Object.keys(ta).length === 0) return <ChristmasTree animate={animate} lights={lights} />;
   const transform = `translate(${ta.dx ?? 0}%, ${ta.dy ?? 0}%) scaleY(${ta.heightScale ?? 1})`;
   return (
     <div className={`tree-art ${animate ? 'animated' : ''}`} style={{ transform, opacity: ta.opacity }} data-testid="tree-art">

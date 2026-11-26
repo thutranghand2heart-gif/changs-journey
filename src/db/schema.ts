@@ -37,15 +37,26 @@ export interface TreeDesign {
   dx?: number;
   dy?: number;
   heightScale?: number;
+  layer?: 'back' | 'front';
   opacity?: number;
   locked?: boolean;
   blobId?: ID;
   placement?: 'hero' | 'fixed' | 'home' | 'journey';
 }
 
+export interface EffectDesign {
+  density?: number;
+  speed?: number;
+  size?: number;
+  wind?: number;
+  opacity?: number;
+  scope?: 'home' | 'tabs' | 'journey';
+}
+
 export type SeasonalEffect = 'snow' | 'stars' | 'dust' | 'sakura' | 'flamboyant' | 'leaves';
 
 export interface ComponentDesign {
+  lockRatio?: boolean;
   blobId?: ID;
   label?: string;
   width?: number;
@@ -68,6 +79,8 @@ export interface DesignPreset { id: ID; name: string; components: DesignMap }
 export interface MusicTrack { blobId: ID; label: string }
 export interface MusicPlaylist { id: ID; name: string; tracks: MusicTrack[] }
 export interface MusicDesign {
+  ambience?: MusicTrack;
+  ambienceVolume?: number;
   playlists: MusicPlaylist[];
   selected?: ID;
   byTheme?: Partial<Record<ThemeId, ID>>;
@@ -101,6 +114,7 @@ export interface JourneySettings {
   seasonal?: {
     hemisphere?: 'north' | 'south';
     layers?: Partial<Record<SeasonalEffect, boolean>>;
+    effects?: Partial<Record<SeasonalEffect, EffectDesign>>;
     density?: number;
     speed?: number;
     size?: number;

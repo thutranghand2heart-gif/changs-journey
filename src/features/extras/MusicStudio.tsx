@@ -5,7 +5,7 @@ import { audioMime, nextTrack } from '../../lib/music';
 import { t } from '../../lib/i18n';
 import { uid } from '../../lib/util';
 import { stopAmbience } from '../../art/audio';
-import { Field, PageHeader, pickFiles, useToast } from '../../ui/core';
+import { Field, PageHeader, pickFiles, useBlobUrl, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 
 type Playback = { journey: string; list: string; track: string; playing: boolean };
@@ -82,6 +82,18 @@ function pause(fade?: boolean) {
   else audio?.pause();
 }
 
+let ambiencePlayer: HTMLAudioElement | undefined;
+let ambienceUrl: string | undefined;
+let ambienceTrack: string | undefined;
+
+function stopEnvironment() {
+  ambiencePlayer?.pause();
+  if (ambiencePlayer) ambiencePlayer.removeAttribute('src');
+  if (ambienceUrl) URL.revokeObjectURL(ambienceUrl);
+  ambienceUrl = undefined;
+  ambienceTrack = undefined;
+}
+
 const EMPTY: MusicDesign = { playlists: [] };
 
 export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
@@ -98,6 +110,8 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
   const [minutes, setMinutes] = useState(15);
   const [playback, setPlayback] = useState(state);
   const [busy, setBusy] = useState(false);
+  const [environmentActive, setEnvironmentActive] = useState(() => ambienceTrack === settings.ambience?.blobId && !!ambiencePlayer && !ambiencePlayer.paused);
+  const { url: preparedAmbience } = useBlobUrl(settings.ambience?.blobId);
   useEffect(() => {
     const update = () => setPlayback(state);
     listeners.add(update);
@@ -152,6 +166,49 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
       setBusy(false);
     }
   };
+
+  const importEnvironment = async () => {
+    const [file] = await pickFiles('audio/*,.mp3,.m4a,.aac,.wav');
+    if (!file) return;
+    const mime = audioMime(file);
+    if (!mime.startsWith('audio/') || !player().canPlayType(mime) || file.size > 40 * 1024 ** 2) {
+      toast(t('Không hỗ trợ định dạng âm thanh hoặc tệp lớn hơn 40 MB.'));
+      return;
+    }
+    try {
+      const blob = await saveFileAsBlob(new Blob([file], { type: mime }), file.name, journey.id);
+      stopEnvironment();
+      setEnvironmentActive(false);
+      await save({ ambience: { blobId: blob.id, label: file.name } });
+    } catch (error) { toast((error as Error).message); }
+  };
+
+  async function toggleEnvironment() {
+    if (environmentActive) {
+      stopEnvironment();
+      setEnvironmentActive(false);
+      return;
+    }
+    const id = settings.ambience?.blobId;
+    if (!id || !preparedAmbience) return;
+    const element = ambiencePlayer ??= new Audio();
+    try {
+      const result = await readBlob(id);
+      if (!result || !result.blob.size) throw new Error();
+      stopEnvironment();
+      ambienceTrack = id;
+      ambienceUrl = URL.createObjectURL(result.blob);
+      element.src = ambienceUrl;
+      element.volume = settings.ambienceVolume ?? .45;
+      element.loop = true;
+      await element.play();
+      setEnvironmentActive(true);
+    } catch {
+      stopEnvironment();
+      setEnvironmentActive(false);
+      toast(t('Không đọc được tệp âm thanh.'));
+    }
+  }
 
   return <div className="page">
     <PageHeader title={t('Xưởng âm nhạc')} back={`/j/${journey.id}/features`} />
@@ -217,6 +274,19 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
           <button disabled={minutes < 1 || minutes > 180} className="btn small" onClick={() => { clearTimeout(timer); timer = setTimeout(() => pause(settings.fade), minutes * 60_000); toast(t('Đã hẹn giờ tắt nhạc.')); }}>{t('Hẹn giờ')}</button>
           <button className="btn small ghost" onClick={() => clearTimeout(timer)}>{t('Hủy hẹn giờ')}</button>
         </div></>}
+      </section>}
+      {(!viewOnly || settings.ambience) && <section className="card stack-s">
+        <h3>{t('Âm thanh môi trường')}</h3>
+        {!viewOnly && <button className="btn" onClick={importEnvironment}>{t('Nhập âm thanh môi trường')}</button>}
+        {settings.ambience && <>
+          <p>{settings.ambience.label}</p>
+          <button className="btn" disabled={!preparedAmbience} onClick={toggleEnvironment}>{environmentActive ? t('Dừng âm thanh môi trường') : t('Phát âm thanh môi trường')}</button>
+          {!viewOnly && <Field label={t('Âm lượng môi trường')}><input type="range" min="0" max="1" step=".05" value={settings.ambienceVolume ?? .45} onChange={(event: any) => {
+            const volume = Number(event.target.value);
+            if (ambiencePlayer && ambienceTrack === settings.ambience?.blobId) ambiencePlayer.volume = volume;
+            void save({ ambienceVolume: volume });
+          }} /></Field>}
+        </>}
       </section>}
     </div>
   </div>;

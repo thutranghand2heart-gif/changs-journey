@@ -1,4 +1,4 @@
-import { DesignVisual, designStyle, useComponentDesign } from '../../ui/design';
+import { DesignPencil, DesignVisual, designStyle, useComponentDesign } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import { LuPlus, LuPencil, LuLock, LuTrash2, LuPlane, LuTrainFront, LuBedDouble, LuUtensils, LuCamera, LuLandmark, LuCoffee, LuSparkles, LuArrowUp, LuArrowDown, LuArrowUpDown, LuClock, LuMapPin } from 'react-icons/lu';
 import type { Activity, ActivityStatus, Day } from '../../db/schema';
@@ -36,7 +36,8 @@ export function JourneyTab({ dayId }: { dayId?: string }) {
       <PageHeader title={t('journey')} sub={t('{0} · {1} ngày', ct('journeys', j, 'title'), days.length)} />
       <div className="day-cards">
         {days.map((d) => (
-          <div key={d.id} className={`day-card glass-card ${d.freeDay ? 'free' : ''}`} style={designStyle(dayDesign)}>
+          <div key={d.id} className={`day-card glass-card design-anchor ${d.freeDay ? 'free' : ''}`} style={designStyle(dayDesign)}>
+            <DesignPencil target="timeline" label={t('Thẻ lịch trình')} />
             <button className="day-card-main" onClick={() => go(`/j/${j.id}/journey/${d.id}`)}>
               <div className="day-card-num display"><DesignVisual design={dayDesign} fallback={d.index} /></div>
               <div className="grow">
