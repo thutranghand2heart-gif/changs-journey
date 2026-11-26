@@ -9,7 +9,7 @@ export const IMPORT_FORMAT = 'chang-journey-import';
 export const IMPORT_FORMAT_VERSION = 1;
 
 export type ID = string;
-export type ThemeId = 'christmas-emerald' | 'sakura-dreams' | 'autumn-letters' | 'celestial-night' | 'custom';
+export type ThemeId = 'christmas-emerald' | 'sakura-dreams' | 'summer-blossom' | 'autumn-letters' | 'celestial-night' | 'custom';
 
 export type ActivityStatus = 'draft' | 'tentative' | 'booked' | 'completed' | 'cancelled';
 export type BookingStatus =
@@ -43,6 +43,8 @@ export interface TreeDesign {
   placement?: 'hero' | 'fixed' | 'home' | 'journey';
 }
 
+export type SeasonalEffect = 'snow' | 'stars' | 'dust' | 'sakura' | 'flamboyant' | 'leaves';
+
 export interface JourneySettings {
   theme: ThemeId;
   customColors?: { bg: string; accent: string; card: string; text: string };
@@ -58,6 +60,14 @@ export interface JourneySettings {
   treeArt?: TreeDesign;
   stickerScale?: number;
   stickerOpacity?: number;
+  seasonal?: {
+    hemisphere?: 'north' | 'south';
+    layers?: Partial<Record<SeasonalEffect, boolean>>;
+    density?: number;
+    speed?: number;
+    size?: number;
+    wind?: number;
+  };
   poseAlbums?: string[]; // user-created Pose Book albums // position/size of the official tree artwork on Home // personal countdown sleigh sticker (local only, original PNG kept as imported)
   exchangeRates?: { KRW?: ManualRate; VND?: ManualRate };
 }

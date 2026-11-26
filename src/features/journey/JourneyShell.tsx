@@ -4,10 +4,11 @@ import type { Activity, Day, Journey, Place } from '../../db/schema';
 import * as db from '../../db/idb';
 import { go, useLive } from '../../ui/core';
 import { ArtIcon } from '../../ui/art';
-import { themeStyle, tokensFor } from '../../lib/themes';
+import { seasonalTheme, themeStyle, tokensFor } from '../../lib/themes';
 import { t } from '../../lib/i18n';
 import { BgLayer } from './Background';
 import { JourneyTree } from '../../art/TreeArt';
+import { SeasonalSky } from '../../art/SeasonalSky';
 import { Snow } from '../../art/Snow';
 import { useApp } from '../../ui/app-context';
 import { todayIn } from '../../lib/time';
@@ -36,10 +37,11 @@ export const TABS = [
 const SKY_TABS = ['journey', 'magic', 'map'];
 
 export function JourneyShell({ id, tab, children }: { id: string; tab: string; children: (d: JourneyData) => ReactNode }) {
-  const [data, loaded, err] = useLive(() => load(id), [id], null as JourneyData | null);
+  const [saved, loaded, err] = useLive(() => load(id), [id], null as JourneyData | null);
   const { reduced, settings: gs } = useApp();
   if (!loaded) return <div className="page center muted">{t('Đang mở nhật ký…')}</div>;
   if (err) return <div className="page"><p className="error">{t('Lỗi bộ nhớ:')}{' '}{err}</p></div>;
+  let data = saved;
   if (!data)
     return (
       <div className="page center">
@@ -47,6 +49,11 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
         <button className="btn" onClick={() => go('/')}>{t('Về danh sách')}</button>
       </div>
     );
+  if (data.journey.settings.seasonal?.hemisphere) {
+    const month = Number(todayIn(data.journey.timeZone).slice(5, 7)) - 1;
+    const theme = seasonalTheme(month, data.journey.settings.seasonal.hemisphere);
+    data = { ...data, journey: { ...data.journey, settings: { ...data.journey.settings, theme } } };
+  }
   const tk = tokensFor(data.journey);
   const s = data.journey.settings;
   // per-page background; Home may rotate by day
@@ -61,9 +68,10 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
       <div className={`journey-root theme-${s.theme} font-${s.fontStyle}`} style={themeStyle(tk, s.fontStyle)}>
         {bg && primary && <BgLayer bg={bg} />}
         {/* V1.3: the celestial sky also on the other emerald pages (Home draws its own above the tree layer) */}
-        {SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
+        {!s.seasonal && SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
+        {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-card' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} />}
         {s.treeArt?.placement === 'journey' && <div className="tree-stage" style={{ width: `${86 * (s.treeArt.scale ?? 1)}vw` }} aria-hidden="true"><JourneyTree journey={data.journey} animate={!reduced && s.animations === 'full'} lights={s.decorations} /></div>}
-        <div className="journey-content">{children(data)}</div>
+        <div className="journey-content">{children(data!)}</div>
         <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />
       </div>
     </Ctx.Provider>

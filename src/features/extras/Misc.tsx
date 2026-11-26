@@ -4,7 +4,7 @@ import { saveFileAsBlob, updateJourneySettings } from '../../db/repo';
 import { Confirm, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 import { search } from '../../lib/search';
-import { THEMES } from '../../lib/themes';
+import { activeEffects, THEMES } from '../../lib/themes';
 import { LanguageList } from '../../ui/Language';
 import { t } from '../../lib/i18n';
 import { useCt } from '../../ui/contentTx';
@@ -105,9 +105,9 @@ export function AppearancePage() {
         <Field label={t('Chủ đề')}>
           <div className="theme-picker">
             {(Object.keys(THEMES) as (keyof typeof THEMES)[]).map((k) => (
-              <button key={k} className={`theme-chip ${s.theme === k ? 'on' : ''}`} style={{ background: THEMES[k].bg2, color: THEMES[k].text, borderColor: THEMES[k].accent }} onClick={() => set({ theme: k as ThemeId })}>{THEMES[k].deco} {THEMES[k].name}</button>
+              <button key={k} className={`theme-chip ${s.theme === k ? 'on' : ''}`} style={{ background: THEMES[k].bg2, color: THEMES[k].text, borderColor: THEMES[k].accent }} onClick={() => set({ theme: k as ThemeId, seasonal: s.seasonal && { ...s.seasonal, hemisphere: undefined } })}>{THEMES[k].deco} {THEMES[k].name}</button>
             ))}
-            <button className={`theme-chip ${s.theme === 'custom' ? 'on' : ''}`} onClick={() => set({ theme: 'custom', customColors: custom })}>{t('✨ Tùy chỉnh')}</button>
+            <button className={`theme-chip ${s.theme === 'custom' ? 'on' : ''}`} onClick={() => set({ theme: 'custom', customColors: custom, seasonal: s.seasonal && { ...s.seasonal, hemisphere: undefined } })}>{t('✨ Tùy chỉnh')}</button>
           </div>
         </Field>
         {s.theme === 'custom' && (
@@ -117,6 +117,7 @@ export function AppearancePage() {
             ))}
           </div>
         )}
+        <SeasonalSettings />
         <StickerSettings />
         <TreePlacement />
         <button className="btn small" onClick={() => go('/artwork')}>{t('Artwork (Christmas Collection)')}</button>
@@ -134,6 +135,35 @@ export function AppearancePage() {
       </div>
     </div>
   );
+}
+
+function SeasonalSettings() {
+  const { journey } = useJourney();
+  const config = journey.settings.seasonal;
+  const layers = activeEffects(journey.settings.theme, config?.layers);
+  const update = (patch: Partial<NonNullable<typeof config>>) => updateJourneySettings(journey.id, { seasonal: { ...config, ...patch } });
+  const labels = { snow: t('Tuyết'), stars: t('Sao băng'), dust: t('Bụi sao vàng'), sakura: t('Cánh hoa anh đào'), flamboyant: t('Hoa phượng đỏ'), leaves: t('Lá mùa thu') };
+  const ranges = [
+    { key: 'density', label: t('Mật độ'), min: .25, max: 2, fallback: 1 },
+    { key: 'speed', label: t('Tốc độ'), min: .4, max: 2, fallback: 1 },
+    { key: 'size', label: t('Kích thước'), min: .5, max: 2, fallback: 1 },
+    { key: 'wind', label: t('Hướng gió'), min: -2, max: 2, fallback: 0 },
+  ] as const;
+  return <section className="card stack-s">
+    <h4>{t('Hiệu ứng theo mùa')}</h4>
+    <Field label={t('Chọn mùa theo ngày')}><select value={config?.hemisphere ?? ''} onChange={(e: any) => update({ hemisphere: e.target.value || undefined })}>
+      <option value="">{t('Thủ công')}</option>
+      <option value="north">{t('Bán cầu Bắc')}</option>
+      <option value="south">{t('Bán cầu Nam')}</option>
+    </select></Field>
+    {Object.entries(labels).map(([key, label]) => {
+      const effect = key as keyof typeof labels;
+      return <label className="toggle-row" key={effect}><input type="checkbox" checked={layers[effect]} onChange={(e: any) => update({ layers: { ...config?.layers, [effect]: e.target.checked } })} /> {label}</label>;
+    })}
+    {ranges.map(({ key, label, min, max, fallback }) => <Field key={key} label={label}>
+      <input type="range" min={min} max={max} step=".05" value={config?.[key] ?? fallback} onChange={(e: any) => update({ [key]: Number(e.target.value) })} />
+    </Field>)}
+  </section>;
 }
 
 /** Personal countdown sleigh sticker: imported from the device, stored as the original file in IndexedDB only. */

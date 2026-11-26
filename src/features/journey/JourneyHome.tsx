@@ -79,7 +79,7 @@ export function JourneyHome() {
       ) : (
         <div className="theme-deco" aria-hidden="true">{tk.deco}</div>
       )}
-      {s.decorations && !motionOff && <Snow density={settings.performanceMode ? 0.4 : isXmas ? 1 : 0.5} gold={isXmas && !settings.performanceMode} />}
+      {!s.seasonal && isXmas && s.decorations && !motionOff && <Snow density={settings.performanceMode ? 0.4 : isXmas ? 1 : 0.5} gold={isXmas && !settings.performanceMode} />}
 
       <div className="jhome-inner">
         <div className="jhome-top">

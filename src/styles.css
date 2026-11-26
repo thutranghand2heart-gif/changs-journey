@@ -851,3 +851,17 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .tree-design-preview { position: relative; height: 220px; overflow: hidden; background: var(--bg); border-radius: 12px; }
 .tree-design-preview .tree-art { height: 100%; margin: auto; }
 .tree-design-preview > button { position: absolute; bottom: 8px; left: 8px; touch-action: none; }
+.seasonal-sky, .seasonal-particles { pointer-events: none; position: fixed; inset: 0; overflow: hidden; }
+.seasonal-particles > span { position: absolute; top: -24px; width: var(--petal-size); height: calc(var(--petal-size) * .7); border-radius: 70% 10% 65% 32%; background: #f7aec6; opacity: .65; animation: seasonal-drift var(--petal-duration) var(--petal-delay) linear infinite; }
+.seasonal-leaves > span { background: #eeb050; border-radius: 10% 70% 20% 65%; }
+.seasonal-flamboyant > span { background: #f36954; }
+@keyframes seasonal-drift { to { transform: translate(var(--petal-wind), 106vh) rotate(470deg); } }
+.flamboyant-canopy { position: absolute; top: 0; right: 0; width: min(52vw, 400px); height: 34vh; background: radial-gradient(ellipse at top right, #477445b0, transparent 72%); }
+.flamboyant-canopy i { position: absolute; display: block; width: 28px; height: 28px; animation: flamboyant-bloom 7s ease-in-out infinite; }
+.flamboyant-canopy b { position: absolute; inset: 0; transform: rotate(calc(var(--petal-index, 0) * 72deg)); }
+.flamboyant-canopy b::before { content: ''; position: absolute; top: 0; left: 30%; width: 40%; height: 58%; border-radius: 80% 80% 30% 30%; background: #e64b35; }
+.flamboyant-canopy b:nth-child(2) { --petal-index: 1; }
+.flamboyant-canopy b:nth-child(3) { --petal-index: 2; }
+.flamboyant-canopy b:nth-child(4) { --petal-index: 3; }
+.flamboyant-canopy b:nth-child(5) { --petal-index: 4; }
+@keyframes flamboyant-bloom { 0%, 100% { transform: scale(.2) rotate(-24deg); opacity: .35; } 28%, 75% { transform: scale(1) rotate(12deg); opacity: .8; } }

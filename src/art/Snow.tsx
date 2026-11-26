@@ -41,7 +41,7 @@ function sprite(color: string, size = 16) {
   return c;
 }
 
-export function Snow({ density = 1, gold = true, burst = 0, stars = true }: { density?: number; gold?: boolean; burst?: number; stars?: boolean }) {
+export function Snow({ density = 1, gold = true, burst = 0, stars = true, controls }: { controls?: { snow: boolean; stars: boolean; dust: boolean; speed: number; size: number; wind: number }; density?: number; gold?: boolean; burst?: number; stars?: boolean }) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   const sky = useSky();
   useEffect(() => {
@@ -61,12 +61,12 @@ export function Snow({ density = 1, gold = true, burst = 0, stars = true }: { de
     };
     resize();
     const dens = density * sky.density;
-    const spd = sky.speed;
+    const spd = controls?.speed ?? sky.speed;
     const white = sprite('255,255,255');
     const goldS = sprite('240,214,150');
     // area-scaled so small and large iPhones look equally full
     const area = Math.max(0.6, (w * h) / (390 * 844));
-    const n = Math.min(420, Math.round((150 * dens + burst) * area));
+    const n = controls?.snow === false ? 0 : Math.min(420, Math.round((150 * dens + burst) * area));
     type P = { x: number; y: number; r: number; vy: number; ph: number; sway: number; a: number };
     const layer = (): number => { const u = Math.random(); return u < 0.55 ? 0 : u < 0.87 ? 1 : 2; };
     const ps: P[] = Array.from({ length: n }, () => {
@@ -75,18 +75,18 @@ export function Snow({ density = 1, gold = true, burst = 0, stars = true }: { de
       return {
         x: Math.random() * w,
         y: burst ? Math.random() * h * 0.6 : Math.random() * h,
-        r: 0.8 + depth * 2.4,
+        r: (0.8 + depth * 2.4) * (controls?.size ?? 1),
         vy: 0.16 + depth * 0.62 + Math.random() * 0.08,
         ph: Math.random() * 6.28,
-        sway: 0.08 + depth * 0.4,
+        sway: 0.08 + depth * 0.4 + (controls?.wind ?? 0) * 0.3,
         a: 0.14 + depth * 0.5 + Math.random() * 0.06,
       };
     });
     type D = { x: number; y: number; r: number; ph: number; vx: number; vy: number };
-    const dust: D[] = gold && sky.dust ? Array.from({ length: Math.round(34 * Math.min(2, dens) * area) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 1.6 + Math.random() * 2.4, ph: Math.random() * 6.28, vx: (Math.random() - 0.5) * 0.08, vy: -0.03 - Math.random() * 0.06 })) : [];
+    const dust: D[] = gold && (controls?.dust ?? sky.dust) ? Array.from({ length: Math.round(34 * Math.min(2, dens) * area) }, () => ({ x: Math.random() * w, y: Math.random() * h, r: 1.6 + Math.random() * 2.4, ph: Math.random() * 6.28, vx: (Math.random() - 0.5) * 0.08, vy: -0.03 - Math.random() * 0.06 })) : [];
     type S = { x: number; y: number; vx: number; vy: number; life: number; max: number; len: number };
     const shooting: S[] = [];
-    const useStars = stars && sky.stars;
+    const useStars = stars && (controls?.stars ?? sky.stars);
     let nextStar = 400 + Math.random() * 900;
     let raf = 0;
     let last = performance.now();
@@ -171,7 +171,7 @@ export function Snow({ density = 1, gold = true, burst = 0, stars = true }: { de
       document.removeEventListener('visibilitychange', vis);
       removeEventListener('resize', resize);
     };
-  }, [density, gold, burst, stars, sky.density, sky.speed, sky.stars, sky.dust]);
+  }, [density, gold, burst, stars, sky.density, sky.speed, sky.stars, sky.dust, controls]);
   return <canvas ref={ref} className="snow-canvas" data-testid="sky-canvas" aria-hidden="true" />;
 }
 
