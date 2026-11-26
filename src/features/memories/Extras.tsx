@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useRef, useState } from 'react';
 import JSZip from 'jszip';
 import { LuPlus, LuDownload, LuShare2 } from 'react-icons/lu';
@@ -86,7 +87,7 @@ export function PostcardStudio() {
 
   return (
     <div className="page">
-      <PageHeader title={t('Christmas Postcard Studio')} back={`/j/${j.id}/memories`} />
+      <PageHeader title={<FeatureDesignTitle target="library:postcards" label={t('Christmas Postcard Studio')} />} back={`/j/${j.id}/memories`} />
       <p className="muted small">{t('Chọn một ảnh từ kỷ niệm (không riêng tư) hoặc tải ảnh mới.')}</p>
       <div className="thumb-row">
         {photos.map((id) => <button key={id} className={`thumb-btn ${photo === id ? 'on' : ''}`} onClick={() => setPhoto(id)}><BlobImg id={id} className="thumb" /></button>)}
@@ -204,7 +205,7 @@ function TemplateCardItem({ c }: { c: Postcard }) {
 }
 
 // ───────── Time Capsules
-export function Capsules() {
+export function Capsules({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j } = useJourney();
   const caps = useStore<Capsule>('capsules', j.id);
   const [edit, setEdit] = useState<Capsule | null>(null);
@@ -212,10 +213,10 @@ export function Capsules() {
   const today = todayIn(Intl.DateTimeFormat().resolvedOptions().timeZone);
   return (
     <div className="page">
-      <PageHeader title={t('Hộp thời gian')} sub={t('Thư & ảnh gửi đến tương lai')} back={`/j/${j.id}/memories`} right={<button className="icon-btn" aria-label={t('Tạo hộp')} onClick={() => setEdit({ id: uid('cap'), journeyId: j.id, title: '', kind: 'capsule', letter: '', blobIds: [], unlockDate: '2027-12-24', openedEarly: false, createdAt: nowIso() })}><LuPlus size={20} /></button>} />
-      <p className="warn-box small">{t('Khóa theo ngày chỉ là khóa giao diện để giữ bất ngờ — không phải mã hóa. Ai mở được ứng dụng đều có thể chọn “mở sớm”.')}</p>
+      <PageHeader title={<FeatureDesignTitle target="library:capsules" label={t('Hộp thời gian')} />} sub={t('Thư & ảnh gửi đến tương lai')} back={`/j/${j.id}/memories`} right={!viewOnly && <button className="icon-btn" aria-label={t('Tạo hộp')} onClick={() => setEdit({ id: uid('cap'), journeyId: j.id, title: '', kind: 'capsule', letter: '', blobIds: [], unlockDate: '2027-12-24', openedEarly: false, createdAt: nowIso() })}><LuPlus size={20} /></button>} />
+      {!viewOnly && <p className="warn-box small">{t('Khóa theo ngày chỉ là khóa giao diện để giữ bất ngờ — không phải mã hóa. Ai mở được ứng dụng đều có thể chọn “mở sớm”.')}</p>}
       <div className="stack-s">
-        {caps.map((c) => {
+        {caps.filter(c => !viewOnly || today >= c.unlockDate).map((c) => {
           const ready = today >= c.unlockDate || c.openedEarly;
           return (
             <button key={c.id} className="list-row glass-card" onClick={() => (ready ? setOpen(c) : setOpen(c))}>
@@ -226,7 +227,10 @@ export function Capsules() {
         {!caps.length && <p className="muted center">{t('Chưa có hộp thời gian nào.')}</p>}
       </div>
       {edit && <CapsuleEditor c={edit} onClose={() => setEdit(null)} />}
-      {open && <CapsuleOpen c={open} today={today} onClose={() => setOpen(null)} onEdit={() => (setEdit(open), setOpen(null))} />}
+      {viewOnly && open && <Sheet open onClose={() => setOpen(null)} title={open.title || t('Hộp thời gian')}>
+        {today >= open.unlockDate && <div className="stack"><p>{open.letter}</p>{open.blobIds.map(id => <BlobImg key={id} id={id} className="share-image" />)}</div>}
+      </Sheet>}
+      {!viewOnly && open && <CapsuleOpen c={open} today={today} onClose={() => setOpen(null)} onEdit={() => (setEdit(open), setOpen(null))} />}
     </div>
   );
 }

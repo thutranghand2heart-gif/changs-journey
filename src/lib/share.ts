@@ -5,6 +5,7 @@ import { isSealed, openSealed, sealBackup, sha256Hex } from './crypto';
 import type { Dataset, Records } from './backup';
 import type { ArtAsset } from './artwork';
 import { t } from './i18n';
+import { todayIn } from './time';
 
 export const SHARE_LIMIT = 80 * 1024 * 1024;
 const VERSION = 1;
@@ -14,9 +15,9 @@ const ID = /^[A-Za-z0-9_-]{1,120}$/;
 const PATH = /^(manifest\.json|data\.json|blobs\/[A-Za-z0-9_-]{1,120}\.bin)$/;
 const IMAGE = /^image\/(png|jpeg|webp|gif|avif)$/;
 const AUDIO = /^audio\/(mpeg|mp4|aac|wav|x-wav|ogg|webm|flac)$/;
-const STORES = ['journeys', 'days', 'activities', 'places', 'memories', 'storypages', 'poses', 'food', 'postcards', 'docs', 'attachments', 'expenses', 'blobs'] as const;
+const STORES = ['journeys', 'days', 'activities', 'places', 'memories', 'storypages', 'poses', 'food', 'postcards', 'capsules', 'docs', 'attachments', 'expenses', 'blobs'] as const;
 export type ShareMode = 'view' | 'editable';
-export interface ShareSelection { design: boolean; music: boolean; itinerary: boolean; memories: boolean; storybook: boolean; poses: boolean; food: boolean; postcards: boolean; identity?: boolean; tickets?: boolean; payments?: boolean }
+export interface ShareSelection { design: boolean; music: boolean; itinerary: boolean; memories: boolean; storybook: boolean; poses: boolean; food: boolean; postcards: boolean; capsules?: boolean; identity?: boolean; tickets?: boolean; payments?: boolean }
 interface ShareManifest {
   format: string;
   version: number;
@@ -42,6 +43,7 @@ export function selectShareData(
   const settings = { ...defaults };
   if (selection.design) {
     Object.assign(settings, Object.fromEntries(DESIGN_KEYS.map(key => [key, journey.settings[key]])));
+    settings.sharedDesign = true;
     settings.sharedArtwork = Object.fromEntries(Object.values(journey.settings.sharedArtwork ?? artwork).map(asset => {
       const { packFiles: _packFiles, ...display } = asset;
       return [asset.id, display];
@@ -67,6 +69,10 @@ export function selectShareData(
     food: selection.food ? rows('food').map(row => ({ ...row, price: undefined, expenseId: undefined })) : [],
     postcards: selection.postcards ? rows('postcards') : [],
   };
+  if (selection.capsules) {
+    const today = todayIn(journey.timeZone);
+    stores.capsules = rows('capsules').filter(item => typeof item.unlockDate === 'string' && /^\d{4}-\d\d-\d\d$/.test(item.unlockDate) && item.unlockDate <= today);
+  }
   const dayIds = new Set(stores.days!.map(row => row.id));
   const poseIds = new Set(stores.poses!.map(row => row.id));
   stores.activities = selection.itinerary ? rows('activities').filter(row => dayIds.has(row.dayId)).map(row => ({
@@ -282,6 +288,8 @@ function validateRows(stores: Records) {
         Array.isArray(row.attachmentIds) && Array.isArray(row.activityIds));
       if (store === 'attachments') valid(typeof row.label === 'string' && typeof row.blobId === 'string' && ID.test(row.blobId));
       if (store === 'expenses') valid(Array.isArray(row.payments) && Array.isArray(row.receiptBlobIds));
+      if (store === 'capsules') valid(typeof row.title === 'string' && typeof row.letter === 'string' && Array.isArray(row.blobIds) &&
+        typeof row.unlockDate === 'string' && /^\d{4}-\d\d-\d\d$/.test(row.unlockDate));
       if (store === 'poses') valid(Array.isArray(row.refBlobIds) && Array.isArray(row.activityIds));
       if (store === 'places') valid(typeof row.name === 'string' && Array.isArray(row.aliases));
       if (store === 'food') valid(Array.isArray(row.photoBlobIds) && row.price === undefined && row.expenseId === undefined);

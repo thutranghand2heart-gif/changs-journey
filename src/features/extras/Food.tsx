@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { cityName } from '../../lib/cityNames';
 import { useState } from 'react';
 import { LuPlus, LuStar, LuUtensils } from 'react-icons/lu';
@@ -9,14 +10,14 @@ import { fmtMoney, nowIso, uid } from '../../lib/util';
 import { t, getLang } from '../../lib/i18n';
 import { Tx } from '../../ui/contentTx';
 
-export function FoodPassport() {
+export function FoodPassport({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j } = useJourney();
   const food = useStore<FoodEntry>('food', j.id);
   const [edit, setEdit] = useState<FoodEntry | null>(null);
   const cities = Array.from(new Set([...j.destinations, ...food.map((f) => f.city)]));
   return (
     <div className="page">
-      <PageHeader title={t('Food Passport')} back={`/j/${j.id}`} right={<button className="icon-btn" aria-label={t('Thêm món')} onClick={() => setEdit({ id: uid('f'), journeyId: j.id, city: j.destinations[0] ?? '', dish: '', currency: j.currency, notes: '', photoBlobIds: [], stamped: false, createdAt: nowIso() })}><LuPlus size={20} /></button>} />
+      <PageHeader title={<FeatureDesignTitle target="library:food" label={t('Food Passport')} />} back={`/j/${j.id}`} right={!viewOnly && <button className="icon-btn" aria-label={t('Thêm món')} onClick={() => setEdit({ id: uid('f'), journeyId: j.id, city: j.destinations[0] ?? '', dish: '', currency: j.currency, notes: '', photoBlobIds: [], stamped: false, createdAt: nowIso() })}><LuPlus size={20} /></button>} />
       {cities.map((c) => {
         const list = food.filter((f) => f.city === c);
         return (
@@ -35,7 +36,12 @@ export function FoodPassport() {
           </section>
         );
       })}
-      {edit && <FoodEditor f={edit} isNew={!food.some((x) => x.id === edit.id)} onClose={() => setEdit(null)} />}
+      {viewOnly && edit && <Sheet open onClose={() => setEdit(null)} title={edit.dish}>
+        <div className="stack">{edit.place && <b>{edit.place}</b>}{edit.notes && <p>{edit.notes}</p>}
+          {edit.photoBlobIds.map(id => <BlobImg key={id} id={id} className="share-image" />)}
+        </div>
+      </Sheet>}
+      {!viewOnly && edit && <FoodEditor f={edit} isNew={!food.some((x) => x.id === edit.id)} onClose={() => setEdit(null)} />}
     </div>
   );
 }

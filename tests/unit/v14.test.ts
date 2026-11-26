@@ -127,3 +127,35 @@ test('sensitive share is opt-in, excludes private records and requires encryptio
 test('share rejects bytes above its limit before decoding', async () => {
   await assert.rejects(parseShare(new Uint8Array(SHARE_LIMIT + 1)));
 });
+
+test('season palettes retain custom and per-season colors without replacing other themes', async () => {
+  const { THEMES, tokensFor, themeStyle } = await import('../../src/lib/themes');
+  const { journey } = buildDemoBundle();
+  journey.settings.theme = 'sakura-dreams';
+  journey.settings.themeColors = { 'sakura-dreams': { accent: '#111111' } };
+  const sakura = tokensFor(journey);
+  assert.equal(sakura.button, '#111111');
+  assert.equal(sakura.buttonInk, '#ffffff');
+  assert.equal(themeStyle(sakura, 'storybook')['--modal-surface'], sakura.modal);
+  journey.settings.theme = 'autumn-letters';
+  assert.equal(tokensFor(journey), THEMES['autumn-letters']);
+  journey.settings.theme = 'custom';
+  journey.settings.customColors = { bg: '#222233', accent: '#aaaaaa', text: '#ffffff', card: 'rgba(19,19,28,0.7)' };
+  assert.equal(tokensFor(journey).bg, '#222233');
+  assert.equal(tokensFor(journey).glass, 'rgba(19,19,28,0.7)');
+});
+
+test('time capsule opt-in includes only capsules past their date and keeps personal design isolated', async () => {
+  const { journey } = buildDemoBundle();
+  const settings = { id: 'global', design: { documents: { label: 'Recipient-only setting' } } } as const;
+  const source: Dataset = { stores: { journeys: [journey], capsules: [
+    { id: 'ready', journeyId: journey.id, unlockDate: '2000-01-01', title: 'Fixture', letter: 'Ready', blobIds: [] },
+    { id: 'locked', journeyId: journey.id, unlockDate: '2099-01-01', title: 'Fixture', letter: 'Locked', blobIds: [], openedEarly: true },
+  ] }, blobs: new Map() };
+  const selection = { design: true, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false };
+  assert.equal(selectShareData(source, journey, selection, journey.settings, {}).stores.capsules, undefined);
+  const exported = selectShareData(source, journey, { ...selection, capsules: true }, journey.settings, {});
+  const { data } = await parseShare(await makeShare(exported, 'view', '1.4.0-dev.3'));
+  assert.deepEqual(data.stores.capsules?.map(c => c.id), ['ready']);
+  assert.deepEqual(componentDesign('documents', data.stores.journeys?.[0].settings, { ...settings } as GlobalSettings), {});
+});

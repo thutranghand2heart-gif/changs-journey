@@ -131,6 +131,15 @@ function Router() {
 function ViewOnlyRoute({ tab, detail }: { tab?: string; detail?: string }) {
   if (!tab) return <JourneyHome viewOnly />;
   if (tab === 'music') return <MusicStudio viewOnly />;
+  if (tab === 'journey' && !detail) return <JourneyTab viewOnly />;
+  if (tab === 'pose') return <PoseTab viewOnly />;
+  if (tab === 'storybook') return <StorybookPage viewOnly />;
+  if (tab === 'memories') {
+    if (!detail || ['book', 'gallery', 'keepsakes'].includes(detail)) return <MemoriesHub view={detail} viewOnly />;
+    return <MemoryView id={detail} viewOnly />;
+  }
+  if (tab === 'food') return <FoodPassport viewOnly />;
+  if (tab === 'capsules') return <Capsules viewOnly />;
   if (tab === 'magic') return <MagicPage viewOnly />;
   return <SharedJourney tab={tab} detail={detail} />;
 }

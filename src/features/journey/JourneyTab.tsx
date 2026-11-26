@@ -14,7 +14,7 @@ import { PlaceEditor } from './PlaceEditor';
 
 export const STATUS_LABEL: Record<ActivityStatus, string> = { draft: tr('Nháp'), tentative: tr('Dự kiến'), booked: tr('Đã đặt'), completed: tr('Đã xong'), cancelled: tr('Đã hủy') };
 
-export function JourneyTab({ dayId }: { dayId?: string }) {
+export function JourneyTab({ dayId, viewOnly = false }: { dayId?: string; viewOnly?: boolean }) {
   const { journey: j, days } = useJourney();
   const ct = useCt();
   const toast = useToast();
@@ -46,13 +46,13 @@ export function JourneyTab({ dayId }: { dayId?: string }) {
                 {d.subtitle && <p className="muted small"><Tx s="days" r={d} f="subtitle" /></p>}
               </div>
             </button>
-            {j.seedKey === undefined && days.length > 1 && (
+            {!viewOnly && j.seedKey === undefined && days.length > 1 && (
               <button className="icon-btn" aria-label={t('Xóa ngày {0}', d.index)} onClick={() => setDelDay(d)}><LuTrash2 size={16} /></button>
             )}
           </div>
         ))}
       </div>
-      <button className="btn" onClick={addDay}><LuPlus /> {' '}{t('Thêm ngày')}</button>
+      {!viewOnly && <button className="btn" onClick={addDay}><LuPlus /> {' '}{t('Thêm ngày')}</button>}
       <Confirm
         open={!!delDay}
         danger

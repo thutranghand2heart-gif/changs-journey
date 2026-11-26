@@ -16,7 +16,7 @@ import { APP_VERSION } from '../../ui/UpdateNotice';
 import { BlobImg, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 
-const DEFAULT: ShareSelection = { design: true, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false };
+const DEFAULT: ShareSelection = { design: true, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false, capsules: false };
 
 function Preview({ data, size }: { data: Dataset; size: number }) {
   return <div className="card" aria-live="polite">
@@ -44,7 +44,7 @@ export function ShareExport() {
   const options: Record<Exclude<keyof ShareSelection, "identity" | "tickets" | "payments">, string> = {
     design: t('Giao diện'), music: t('Nhạc và danh sách phát'), itinerary: t('Hành trình'),
     memories: t('Memory Book') + ' · ' + t('Gallery') + ' · ' + t('Keepsakes'), storybook: t('Storybook'),
-    poses: t('Pose Book'), food: t('Food Passport'), postcards: t('Bưu thiếp'),
+    capsules: t('Hộp thời gian đã đến ngày mở'), poses: t('Pose Book'), food: t('Food Passport'), postcards: t('Bưu thiếp'),
   };
   const sensitive = Boolean(selected.identity || selected.tickets || selected.payments);
   const prepare = async () => {
@@ -168,6 +168,14 @@ export function SharedJourney({ tab, detail }: { tab?: string; detail?: string }
   return <div className="page stack">
     <PageHeader title={journey.title} sub={t('Chỉ xem')} back={base} />
     {tab === 'features' && <>
+      <div className="seg">
+        <button onClick={() => go(`${base}/storybook`)}>{t('Storybook')}</button>
+        <button onClick={() => go(`${base}/memories/book`)}>{t('Memory Book')}</button>
+        <button onClick={() => go(`${base}/memories/gallery`)}>{t('Gallery')}</button>
+        <button onClick={() => go(`${base}/memories/keepsakes`)}>{t('Keepsakes')}</button>
+        <button onClick={() => go(`${base}/food`)}>{t('Food Passport')}</button>
+        <button onClick={() => go(`${base}/capsules`)}>{t('Hộp thời gian')}</button>
+      </div>
       {journey.settings.countdownStickerBlobId && <button className="btn" onClick={() => go(`${base}/magic`)}>{t('Chuyến bay kỳ diệu của Chang')}</button>}
       {!!(journey.settings.music?.playlists.length || journey.settings.music?.ambience) && <button className="btn" onClick={() => go(`${base}/music`)}>{t('Xưởng âm nhạc')}</button>}
       {pages.map(page => <LayerPreview key={page.id} bg={{ assetId: page.bgAssetId, aspect: artwork.assets[page.bgAssetId] ? 1 / artwork.assets[page.bgAssetId].aspect : 1.4 }} layers={page.layers} />)}

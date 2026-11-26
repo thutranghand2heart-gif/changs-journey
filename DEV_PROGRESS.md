@@ -19,3 +19,10 @@ Nhánh `develop/v1.4.0`, điểm nối `4079f2e`. Đã kiểm tra toàn bộ dif
 
 - Trình phát có ảnh bìa playlist, tên bài, thời gian, thanh tua khi browser báo có vùng seek và mini player trong chuyến đi. Mini player nằm trong luồng trang và có thể ẩn. Giữ một phần tử audio cho nhạc qua các tab và kênh môi trường riêng.
 - Ảnh bìa dùng blob cục bộ, được tính vào tài nguyên ngoại tuyến và đi cùng playlist khi xuất Share. Typecheck, build và 9 unit test V1.4 đạt. Chờ E2E tương tác cuối.
+
+## Giai đoạn 4 — Share Fidelity và khả năng chỉnh các trang con
+
+- Chỉ xem dùng giao diện gốc ở tổng quan Journey, Pose, Storybook, Memory Book, Gallery, Keepsakes, Food Passport và Time Capsule. Chỉ nút xem và điều hướng phù hợp được giữ. Trang chi tiết Journey và một số nội dung như bưu thiếp vẫn có chế độ đọc riêng.
+- Share gửi bảng màu, ảnh bìa và cấu hình đã áp dụng. Giao diện bản sao giữ các khóa thiết kế của nguồn, cách ly các override toàn cục của thiết bị nhận. Time Capsule mặc định tắt và chỉ gửi mục đã qua ngày mở, kể cả khi thiết bị nguồn đã chọn mở sớm mục khác. Các chính sách dữ liệu nhạy cảm và Két giữ nguyên.
+- Thêm điểm vào chỉnh tiêu đề/ảnh trên Storybook, Pose, Memory, Food, Postcards, Time Capsule và Magic. Typecheck, build, unit test V1.4 và E2E giữa hai BrowserContext đạt với cả Chỉ xem và Bản sao có thể sửa.
+- Ma trận có fixture đại diện cho cấu hình, cây/hình nền/sticker, thanh tab, ảnh bìa nhạc, Journey, Pose, Storybook, Memory, Gallery, Keepsakes, Food, Postcards và Capsule. Đây là so sánh thuộc tính và luồng xem, chưa có đối chiếu pixel cho mọi màn hình.

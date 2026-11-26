@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import { LuPlus, LuLock, LuFilm, LuLayoutGrid, LuStar, LuMail, LuHourglass, LuDownload, LuBookOpen, LuPencil, LuPause, LuPlay, LuX } from 'react-icons/lu';
 import type { Memory } from '../../db/schema';
@@ -13,21 +14,21 @@ import { OriginalToggle, Tx, useCt } from '../../ui/contentTx';
 import { useArtUrl } from '../../ui/art';
 import { LuFrame } from 'react-icons/lu';
 
-export function MemoriesHub({ view = 'book' }: { view?: string }) {
+export function MemoriesHub({ view = 'book', viewOnly = false }: { view?: string; viewOnly?: boolean }) {
   const { journey: j, days } = useJourney();
   const mems = useStore<Memory>('memories', j.id).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const base = `/j/${j.id}/memories`;
   const coverUrl = useArtUrl('cover', 'thumb');
   return (
     <div className="page area-paper">
-      <PageHeader title={t('Kỷ niệm')} sub={t('Memory Book · Gallery · Keepsakes')} back={`/j/${j.id}`} right={<button className="icon-btn" aria-label={t('Viết kỷ niệm')} onClick={() => go(`${base}/new`)}><LuPlus size={20} /></button>} />
+      <PageHeader title={<FeatureDesignTitle target={`library:memories/${view}`} label={t('Kỷ niệm')} />} sub={t('Memory Book · Gallery · Keepsakes')} back={`/j/${j.id}`} right={!viewOnly && <button className="icon-btn" aria-label={t('Viết kỷ niệm')} onClick={() => go(`${base}/new`)}><LuPlus size={20} /></button>} />
       <div className="seg">
         <button className={view === 'book' ? 'on' : ''} onClick={() => go(`${base}/book`)}><LuBookOpen size={14} /> {' '}{t('Sách')}</button>
         <button className={view === 'gallery' ? 'on' : ''} onClick={() => go(`${base}/gallery`)}><LuLayoutGrid size={14} /> {' '}{t('Gallery')}</button>
         <button className={view === 'keepsakes' ? 'on' : ''} onClick={() => go(`${base}/keepsakes`)}><LuStar size={14} /> {' '}{t('Keepsakes')}</button>
       </div>
       <div className="row gap-s wrap">
-        <button className="btn small" onClick={() => go(`${base}/new`)}><LuPencil size={14} /> {' '}{t('Viết')}</button>
+        {!viewOnly && <button className="btn small" onClick={() => go(`${base}/new`)}><LuPencil size={14} /> {' '}{t('Viết')}</button>}
         <button className="btn small ghost" onClick={() => go(`/j/${j.id}/postcards`)}><LuMail size={14} /> {' '}{t('Bưu thiếp')}</button>
         <button className="btn small ghost" onClick={() => go(`/j/${j.id}/capsules`)}><LuHourglass size={14} /> {' '}{t('Hộp thời gian')}</button>
         <button className="btn small ghost" onClick={() => go(`/j/${j.id}/export`)}><LuDownload size={14} /> {' '}{t('Xuất kỷ niệm')}</button>
@@ -49,7 +50,7 @@ export function MemoriesHub({ view = 'book' }: { view?: string }) {
                   <h3 className="display"><Tx s="days" r={d} f="title" /></h3>
                 </header>
                 {list.map((m) => <MemoryCard key={m.id} m={m} />)}
-                {!list.length && (d.freeDay ? <p className="muted small italic">{t('Trang này để trống — chỉ bạn quyết định có viết gì hay không.')}</p> : <button className="link-btn" onClick={() => go(`${base}/new?day=${d.id}`)}>{t('+ Viết cho ngày này')}</button>)}
+                {!viewOnly && !list.length && (d.freeDay ? <p className="muted small italic">{t('Trang này để trống — chỉ bạn quyết định có viết gì hay không.')}</p> : <button className="link-btn" onClick={() => go(`${base}/new?day=${d.id}`)}>{t('+ Viết cho ngày này')}</button>)}
               </section>
             );
           })}
@@ -91,20 +92,20 @@ function MemoryCard({ m }: { m: Memory }) {
   );
 }
 
-export function MemoryView({ id }: { id: string }) {
+export function MemoryView({ id, viewOnly = false }: { id: string; viewOnly?: boolean }) {
   const { journey: j, days } = useJourney();
   const [m, loaded] = useLive(() => db.get<Memory>('memories', id), [id], undefined as Memory | undefined);
   if (!loaded) return <div className="page muted">{t('Đang mở…')}</div>;
-  if (!m) return <div className="page"><PageHeader title={t('Không tìm thấy kỷ niệm')} back={`/j/${j.id}/memories`} /></div>;
-  return <MemoryViewInner m={m} dayLabel={days.find((d) => d.id === m.dayId)} />;
+  if (!m || m.journeyId !== j.id || (viewOnly && m.privacy !== 'normal')) return <div className="page"><PageHeader title={t('Không tìm thấy kỷ niệm')} back={`/j/${j.id}/memories`} /></div>;
+  return <MemoryViewInner m={m} viewOnly={viewOnly} dayLabel={days.find((d) => d.id === m.dayId)} />;
 }
-function MemoryViewInner({ m, dayLabel }: { m: Memory; dayLabel?: { id: string; index: number; title: string } }) {
+function MemoryViewInner({ m, dayLabel, viewOnly }: { m: Memory; viewOnly: boolean; dayLabel?: { id: string; index: number; title: string } }) {
   const { journey: j } = useJourney();
   const ct = useCt();
   const txt = useMemoryText(m);
   return (
     <div className="page area-paper">
-      <PageHeader title={txt?.title || (m.privacy === 'private' ? t('Kỷ niệm riêng tư') : t('Kỷ niệm'))} sub={dayLabel ? t('Ngày {0}: {1}', dayLabel.index, ct('days', dayLabel, 'title')) : undefined} back={`/j/${j.id}/memories`} right={<button className="btn small" onClick={() => go(`/j/${j.id}/memories/${m.id}/edit`)}><LuPencil size={14} /> {' '}{t('Sửa')}</button>} />
+      <PageHeader title={txt?.title || (m.privacy === 'private' ? t('Kỷ niệm riêng tư') : t('Kỷ niệm'))} sub={dayLabel ? t('Ngày {0}: {1}', dayLabel.index, ct('days', dayLabel, 'title')) : undefined} back={`/j/${j.id}/memories`} right={!viewOnly && <button className="btn small" onClick={() => go(`/j/${j.id}/memories/${m.id}/edit`)}><LuPencil size={14} /> {' '}{t('Sửa')}</button>} />
       {!txt ? (
         <div className="stack"><p>{t('🔒 Đã mã hóa. Mở khóa Két để đọc.')}</p><button className="btn" onClick={() => go('/vault')}>{t('Mở Két')}</button></div>
       ) : (

@@ -2,8 +2,8 @@ import type { ComponentDesign, GlobalSettings, JourneySettings } from '../db/sch
 
 export function componentDesign(key: string, settings: JourneySettings, global: GlobalSettings): ComponentDesign {
   return {
-    ...global.design?.[key],
-    ...global.themeDesign?.[settings.theme]?.[key],
+    ...(!settings.sharedDesign ? global.design?.[key] : undefined),
+    ...(!settings.sharedDesign ? global.themeDesign?.[settings.theme]?.[key] : undefined),
     ...settings.components?.[key],
     ...settings.componentOverrides?.[key],
   };

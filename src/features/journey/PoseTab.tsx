@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LuHeart, LuPlus, LuImage, LuFan, LuUser, LuHeartHandshake, LuFootprints, LuMoonStar, LuBuilding2, LuSnowflake, LuCamera, LuHand, LuPersonStanding, LuFrame, LuSun, LuPencil, LuX, LuChevronLeft, LuChevronRight } from 'react-icons/lu';
@@ -17,7 +18,7 @@ function CatIcon({ c, size = 18 }: { c: Pose['category']; size?: number }) {
 export const DEFAULT_ALBUMS = [tr('Thượng Hải'), tr('Giáng sinh'), tr('Hán phục'), tr('Tô Châu'), tr('Hàng Châu'), tr('Thiên văn')];
 export const POSE_CATS: Record<Pose['category'], string> = { hanfu: tr('Hán phục'), portrait: tr('Chân dung'), couple: tr('Đôi (tự chọn)'), street: tr('Đường phố'), night: tr('Ban đêm'), architecture: tr('Kiến trúc'), seasonal: tr('Theo mùa') };
 
-export function PoseTab() {
+export function PoseTab({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j, activities } = useJourney();
   const poses = useStore<Pose>('poses', j.id);
   const [cat, setCat] = useState<string>('all');
@@ -44,7 +45,7 @@ export function PoseTab() {
   const sel = poses.find((p) => p.id === open);
   return (
     <div className="page area-album">
-      <PageHeader title={t('pose')} sub={t('Cảm hứng & kế hoạch chụp ảnh')} right={<button className="icon-btn" aria-label={t('Thêm dáng')} onClick={() => setCreating(true)}><LuPlus size={20} /></button>} />
+      <PageHeader title={<FeatureDesignTitle target="tab-pose" label={t('pose')} />} sub={t('Cảm hứng & kế hoạch chụp ảnh')} right={!viewOnly && <button className="icon-btn" aria-label={t('Thêm dáng')} onClick={() => setCreating(true)}><LuPlus size={20} /></button>} />
       <div className="seg scroll-x">
         <button className={cat === 'all' ? 'on' : ''} onClick={() => setCat('all')}>{t('Tất cả')}</button>
         <button className={cat === 'fav' ? 'on' : ''} onClick={() => setCat('fav')}>{t('♥ Yêu thích')}</button>
@@ -53,11 +54,11 @@ export function PoseTab() {
       <div className="seg scroll-x albums" data-testid="pose-albums">
         <button className={!album ? 'on' : ''} onClick={() => setAlbum(null)}>{t('Mọi album')}</button>
         {albums.map((a) => <button key={a} className={album === a ? 'on' : ''} onClick={() => setAlbum(a)}>{t(a)}</button>)}
-        <button data-testid="album-new" onClick={() => setNewAlbum('')}>{t('+ Album')}</button>
+        {!viewOnly && <button data-testid="album-new" onClick={() => setNewAlbum('')}>{t('+ Album')}</button>}
       </div>
-      <button className="btn primary pose-import" data-testid="album-import" onClick={importMany}>
+      {!viewOnly && <button className="btn primary pose-import" data-testid="album-import" onClick={importMany}>
         <LuImage size={16} /> {album ? t('Nhập nhiều ảnh vào “{0}”', t(album)) : t('Nhập nhiều ảnh tham khảo')}
-      </button>
+      </button>}
       {photoPoses.length > 0 && (
         <div className="pose-grid" data-testid="pose-album-grid">
           {photoPoses.map((p) => (
@@ -88,7 +89,7 @@ export function PoseTab() {
         </section>
       )}
       {!list.length && <p className="muted center">{t('Chưa có dáng nào trong mục này.')}</p>}
-      {sel && <PoseSheet p={sel} acts={activities} onClose={() => setOpen(null)} />}
+      {sel && (viewOnly ? <PoseView p={sel} acts={activities} onClose={() => setOpen(null)} /> : <PoseSheet p={sel} acts={activities} onClose={() => setOpen(null)} />)}
       <Sheet open={newAlbum != null} onClose={() => setNewAlbum(null)} title={t('Album mới')}>
         <div className="stack-s">
           <Field label={t('Tên album')}><input data-testid="album-name" value={newAlbum ?? ''} onChange={(e: any) => setNewAlbum(e.target.value)} /></Field>
@@ -111,7 +112,7 @@ const GUIDE: [keyof Pose, string, any][] = [
   ['hands', tr('Tay'), LuHand], ['body', tr('Dáng người'), LuPersonStanding], ['camera', tr('Góc máy'), LuCamera], ['framing', tr('Khung hình'), LuFrame], ['lighting', tr('Ánh sáng'), LuSun],
 ];
 
-function PoseView({ p, acts, onEdit, onClose }: { p: Pose; acts: Activity[]; onEdit: () => void; onClose: () => void }) {
+function PoseView({ p, acts, onEdit, onClose }: { p: Pose; acts: Activity[]; onEdit?: () => void; onClose: () => void }) {
   const [full, setFull] = useState<number | null>(null);
   const linked = p.activityIds.map((id) => acts.find((a) => a.id === id)).filter(Boolean) as Activity[];
   return (
@@ -119,7 +120,7 @@ function PoseView({ p, acts, onEdit, onClose }: { p: Pose; acts: Activity[]; onE
       <div className="stack pose-view" data-testid="pose-view">
         <div className="row gap-s wrap">
           <span className="status-pill"><CatIcon c={p.category} size={13} /> {' '}{t(POSE_CATS[p.category])}</span>
-          <button className={`btn small ${p.favorite ? 'primary' : 'ghost'}`} data-testid="pose-fav" onClick={() => db.put('poses', { ...p, favorite: !p.favorite })}><LuHeart size={14} /> {' '}{p.favorite ? t('Đã yêu thích') : t('♥ Yêu thích')}</button>
+          {onEdit && <button className={`btn small ${p.favorite ? 'primary' : 'ghost'}`} data-testid="pose-fav" onClick={() => db.put('poses', { ...p, favorite: !p.favorite })}><LuHeart size={14} /> {' '}{p.favorite ? t('Đã yêu thích') : t('♥ Yêu thích')}</button>}
         </div>
         {p.refBlobIds.length > 0 ? (
           <div className="pose-photos">{p.refBlobIds.map((id, i) => <BlobImg key={id} id={id} className="pose-photo" onClick={() => setFull(i)} />)}</div>
@@ -141,7 +142,7 @@ function PoseView({ p, acts, onEdit, onClose }: { p: Pose; acts: Activity[]; onE
             {linked.map((a) => <button key={a.id} className="list-row" onClick={() => go(`/j/${p.journeyId}/journey/${a.dayId}?a=${a.id}`)}>→ <Tx s="activities" r={a} f="title" /></button>)}
           </div>
         )}
-        <button className="btn" data-testid="pose-edit" onClick={onEdit}><LuPencil size={14} /> {' '}{t('Sửa')}</button>
+        {onEdit && <button className="btn" data-testid="pose-edit" onClick={onEdit}><LuPencil size={14} /> {' '}{t('Sửa')}</button>}
       </div>
       {full != null && <PhotoViewer ids={p.refBlobIds} start={full} onClose={() => setFull(null)} />}
     </Sheet>

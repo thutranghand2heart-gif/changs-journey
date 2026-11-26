@@ -963,3 +963,6 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .music-time > div { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
 .music-mini { display: flex; align-items: center; gap: 4px; width: min(calc(100% - 32px), 680px); margin: calc(var(--safe-t) + 10px) auto 0; padding: 2px 8px 2px 13px; border: 1px solid var(--card-border); border-radius: 999px; background: var(--nav-surface); }
 .music-mini-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feature-design-title { display: inline-flex; gap: 9px; align-items: center; flex-wrap: wrap; }
+.feature-design-title .design-visual img { max-height: 52px; }
+.feature-design-title .design-pencil { position: static; }

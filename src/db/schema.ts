@@ -109,6 +109,7 @@ export interface JourneySettings {
   stickerOpacity?: number;
   components?: DesignMap;
   componentOverrides?: DesignMap;
+  sharedDesign?: boolean;
   flight?: { speed?: number; size?: number; range?: number; surprise?: boolean };
   music?: MusicDesign;
   sharedArtwork?: Record<string, import('../lib/artwork').ArtAsset>;

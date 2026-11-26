@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import { LuPlus, LuCopy, LuArrowUp, LuArrowDown, LuTrash2, LuPencil } from 'react-icons/lu';
 import type { Memory, StoryPage } from '../../db/schema';
@@ -15,7 +16,7 @@ import { useApp } from '../../ui/app-context';
 const SAFE_DEFAULT: [number, number, number, number] = [0.1, 0.13, 0.9, 0.74];
 
 /** Storybook: diary cover (gentle opening, skippable, once per session) and editable pages on the approved paper. */
-export function StorybookPage() {
+export function StorybookPage({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j } = useJourney();
   const { reduced: reducedMotion } = useApp();
   const art = useArtwork();
@@ -57,7 +58,7 @@ export function StorybookPage() {
   if (!opened)
     return (
       <div className="page storybook-intro area-paper">
-        <PageHeader title={t('Storybook')} back={`/j/${j.id}/memories`} />
+        <PageHeader title={<FeatureDesignTitle target="library:storybook" label={t('Storybook')} />} back={`/j/${j.id}/memories`} />
         <p className="muted center small">{t('Nhật ký của chuyến đi — chạm vào bìa để mở')}</p>
         <button className={`book-cover ${turning ? 'turning' : ''}`} data-testid="storybook-cover" onClick={open} aria-label={t('Mở sách')}>
           <span className="book-inner" aria-hidden="true">{page ? <ArtImg id="page" v="disp" /> : <span className="le-bg-plain" />}</span>
@@ -73,7 +74,7 @@ export function StorybookPage() {
   const cur = pages.find((p) => p.id === edit);
   return (
     <div className={`page area-paper ${justOpened ? 'book-opened' : ''}`}>
-      <PageHeader title={t('Storybook')} sub={t('{0} trang', pages.length)} back={`/j/${j.id}/memories`} />
+      <PageHeader title={<FeatureDesignTitle target="library:storybook" label={t('Storybook')} />} sub={t('{0} trang', pages.length)} back={`/j/${j.id}/memories`} />
       {!page && <p className="xsmall muted">{t('Giấy trang nhật ký Christmas Collection xuất hiện sau khi bạn nhập gói artwork (Cài đặt → Artwork).')}</p>}
       <div className="story-pages" data-testid="story-pages">
         {pages.map((p, i) => (
@@ -83,17 +84,17 @@ export function StorybookPage() {
             </button>
             <figcaption className="row gap-s wrap">
               <span className="xsmall muted">{t('Trang {0}', i + 1)}</span>
-              <button className="icon-btn" aria-label={t('Sửa')} onClick={() => setEdit(p.id)}><LuPencil size={14} /></button>
+              {!viewOnly && <><button className="icon-btn" aria-label={t('Sửa')} onClick={() => setEdit(p.id)}><LuPencil size={14} /></button>
               <button className="icon-btn" aria-label={t('Nhân bản')} onClick={() => add(p)}><LuCopy size={14} /></button>
               <button className="icon-btn" aria-label={t('Lên trên')} disabled={i === 0} onClick={() => move(p, -1)}><LuArrowUp size={14} /></button>
               <button className="icon-btn" aria-label={t('Xuống dưới')} disabled={i === pages.length - 1} onClick={() => move(p, 1)}><LuArrowDown size={14} /></button>
-              <button className="icon-btn" aria-label={t('Xóa')} onClick={() => setDel(p)}><LuTrash2 size={14} /></button>
+              <button className="icon-btn" aria-label={t('Xóa')} onClick={() => setDel(p)}><LuTrash2 size={14} /></button></>}
             </figcaption>
           </figure>
         ))}
       </div>
-      {pages.length > 0 && <button className="btn primary" data-testid="story-add" onClick={() => add()}><LuPlus size={14} /> {t('Thêm trang')}</button>}
-      {!pages.length && (
+      {!viewOnly && pages.length > 0 && <button className="btn primary" data-testid="story-add" onClick={() => add()}><LuPlus size={14} /> {t('Thêm trang')}</button>}
+      {!viewOnly && !pages.length && (
         <button className="story-empty-page" data-testid="story-empty" onClick={() => add()} style={{ aspectRatio: `1 / ${aspect}` }}>
           {page ? <ArtImg id="page" v="disp" className="story-empty-bg" /> : <span className="le-bg-plain story-empty-bg" />}
           <span className="story-empty-text" style={{ left: `${safe[0] * 100}%`, top: `${safe[1] * 100}%`, right: `${(1 - safe[2]) * 100}%`, bottom: `${(1 - safe[3]) * 100}%` }}>
@@ -114,7 +115,7 @@ export function StorybookPage() {
               <LayerPreview bg={{ assetId: vp.bgAssetId, aspect, safe }} layers={vp.layers as Layer[]} />
               <div className="row gap-s wrap center-row">
                 <button className="btn small ghost" disabled={i === 0} onClick={() => setView(pages[i - 1].id)}>‹ {t('Trang trước')}</button>
-                <button className="btn small primary" onClick={() => { setView(null); setEdit(vp.id); }}><LuPencil size={14} /> {t('Sửa')}</button>
+                {!viewOnly && <button className="btn small primary" onClick={() => { setView(null); setEdit(vp.id); }}><LuPencil size={14} /> {t('Sửa')}</button>}
                 <button className="btn small ghost" disabled={i === pages.length - 1} onClick={() => setView(pages[i + 1].id)}>{t('Trang sau')} ›</button>
               </div>
             </div>

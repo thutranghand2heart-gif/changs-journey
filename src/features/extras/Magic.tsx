@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { cityName } from '../../lib/cityNames';
 import { useEffect, useState } from 'react';
 import { MagicalFlight } from './MagicalFlight';
@@ -55,7 +56,7 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
   };
   return (
     <div className="page magic">
-      <PageHeader title={t('Phép màu Giáng sinh')} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:magic" label={t('Phép màu Giáng sinh')} />} back={`/j/${j.id}`} />
       <section className="glass-card">
         <h3 className="display">{t('Lịch Advent')}</h3>
         <p className="muted xsmall">{t('Mỗi ô mở vào đúng ngày của tháng 12 (giờ')}{' '}{j.timeZone}).</p>

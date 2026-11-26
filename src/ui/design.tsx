@@ -58,3 +58,13 @@ export function DesignButton({ design, className, fallback, label, onClick, esse
     {content}<DesignPencil target={target} label={label} />
   </div> : content;
 }
+
+/** Shared by normal and read-only feature pages so a component preset travels with its title. */
+export function FeatureDesignTitle({ target, label }: { target: string; label: string }) {
+  const design = useComponentDesign(target);
+  return <span className="feature-design-title design-anchor">
+    {design.blobId && <DesignVisual design={design} fallback={null} />}
+    <span>{design.label || label}</span>
+    <DesignPencil target={target} label={label} />
+  </span>;
+}
