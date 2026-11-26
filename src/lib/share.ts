@@ -32,7 +32,7 @@ function valid(condition: unknown): asserts condition {
 };
 
 const DESIGN_KEYS = [
-  'theme', 'customColors', 'fontStyle', 'animations', 'openingAnimation', 'decorations', 'backgrounds',
+  'theme', 'themeColors', 'customColors', 'fontStyle', 'animations', 'openingAnimation', 'decorations', 'backgrounds',
   'rotateBackgrounds', 'coverBlobId', 'countdownStickerBlobId', 'treeArt', 'stickerScale', 'stickerOpacity', 'seasonal', 'flight', 'components', 'componentOverrides',
 ] as const;
 

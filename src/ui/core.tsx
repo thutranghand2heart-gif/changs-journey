@@ -103,7 +103,7 @@ export function PageHeader({ title, sub, back, right }: { title: ReactNode; sub?
   );
 }
 
-const THEME_VARS = ['--bg', '--bg2', '--card', '--card-border', '--text', '--muted', '--accent', '--accent2', '--display'];
+const THEME_VARS = ['--bg', '--bg2', '--card', '--card-border', '--text', '--muted', '--accent', '--accent2', '--display', '--bg-deep', '--glass', '--button-fill', '--button-ink', '--nav-surface', '--nav-active', '--modal-surface', '--input-surface', '--shadow', '--glow', '--paper-surface', '--paper-ink'];
 export function Sheet({ open, onClose, title, children, full }: { open: boolean; onClose: () => void; title?: ReactNode; children: ReactNode; full?: boolean }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const start = useRef<number | null>(null);

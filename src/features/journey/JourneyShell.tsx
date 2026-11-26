@@ -77,9 +77,13 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
         {!s.seasonal && SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
         {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-doc' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} tab={tab} />}
         {s.treeArt?.layer === 'front' && treeLayer}
-        <div className="journey-content">{children(data!)}</div>
-        {data.journey.shareMode !== 'view' && (editing || !tab || tab === 'appearance') && <button type="button" aria-pressed={editing} className="btn small design-mode-toggle"
-          onClick={() => setEditing(!editing)}>{editing ? t('Thoát chỉnh thiết kế') : t('Chỉnh thiết kế')}</button>}
+        <div className="journey-content">
+          {data.journey.shareMode !== 'view' && (editing || !tab || tab === 'appearance') && <div className="design-mode-bar">
+            <button type="button" aria-pressed={editing} className="btn small design-mode-toggle"
+              onClick={() => setEditing(!editing)}>{editing ? t('Thoát chỉnh thiết kế') : t('Chỉnh thiết kế')}</button>
+          </div>}
+          {children(data)}
+        </div>
         <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />
       </div>
       </JourneyArtwork.Provider>

@@ -6,7 +6,7 @@ import { saveFileAsBlob, updateJourneySettings } from '../../db/repo';
 import { Confirm, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 import { search } from '../../lib/search';
-import { activeEffects, THEMES } from '../../lib/themes';
+import { activeEffects, THEMES, tokensFor } from '../../lib/themes';
 import { LanguageList } from '../../ui/Language';
 import { t } from '../../lib/i18n';
 import { useCt } from '../../ui/contentTx';
@@ -118,6 +118,7 @@ export function AppearancePage() {
             <button className={`theme-chip ${s.theme === 'custom' ? 'on' : ''}`} onClick={() => set({ theme: 'custom', customColors: custom, seasonal: s.seasonal && { ...s.seasonal, hemisphere: undefined } })}>{t('✨ Tùy chỉnh')}</button>
           </div>
         </Field>
+        {s.theme !== 'custom' && <SeasonPalette key={s.theme} />}
         {s.theme === 'custom' && (
           <div className="card row gap wrap">
             {(['bg', 'accent', 'text'] as const).map((k) => (
@@ -144,6 +145,30 @@ export function AppearancePage() {
       </div>
     </div>
   );
+}
+
+function SeasonPalette() {
+  const { journey } = useJourney();
+  const settings = journey.settings;
+  const theme = settings.theme;
+  if (theme === 'custom') return null;
+  const tokens = tokensFor(journey);
+  const labels = { bg: t('Nền'), accent: t('Nhấn'), accent2: t('Màu nhấn phụ'), text: t('Chữ'), card: t('Màu thẻ') };
+  return <details className="card">
+    <summary>{t('Bảng màu chủ đề')}</summary>
+    <div className="palette-controls">
+      {(Object.keys(labels) as (keyof typeof labels)[]).map(key => (
+        <Field key={key} label={labels[key]}><input type="color" value={key === 'bg' ? tokens.bg2 : tokens[key]}
+          onChange={(event: any) => updateJourneySettings(journey.id, { themeColors: { ...settings.themeColors, [theme]: {
+            ...settings.themeColors?.[theme], [key]: event.target.value,
+          } } })} /></Field>
+      ))}
+    </div>
+    <button type="button" className="btn small" onClick={() => {
+      const { [theme]: _current, ...remaining } = settings.themeColors ?? {};
+      return updateJourneySettings(journey.id, { themeColors: remaining });
+    }}>{t('Đặt lại')}</button>
+  </details>;
 }
 
 function SeasonalSettings() {

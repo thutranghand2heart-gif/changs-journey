@@ -26,15 +26,16 @@ export function GlobalHome() {
       {settings.homeBackground && <BgLayer bg={settings.homeBackground} />}
       <div className="global-inner">
         <header className="global-head">
-          <BookMark size={44} />
-          <div className="grow">
+          <div className="global-actions">
+            <BookMark size={44} />
+            <div className="grow" />
+            <LanguageButton />
+            <button className="icon-btn" aria-label={t('menu')} onClick={() => setMenu(true)}><LuMenu size={22} /></button>
+          </div>
+          <div className="global-brand">
             <h1 className="display">{t('appName')}</h1>
             <p className="muted small italic">{t('subtitle')}</p>
           </div>
-          <LanguageButton />
-          <button className="icon-btn" aria-label={t('menu')} onClick={() => setMenu(true)}>
-            <LuMenu size={22} />
-          </button>
         </header>
 
         {!journeys.length && (

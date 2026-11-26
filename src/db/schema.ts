@@ -93,6 +93,7 @@ export interface MusicDesign {
 
 export interface JourneySettings {
   theme: ThemeId;
+  themeColors?: Partial<Record<Exclude<ThemeId, 'custom'>, Partial<{ bg: string; accent: string; accent2: string; text: string; card: string }>>>;
   customColors?: { bg: string; accent: string; card: string; text: string };
   fontStyle: 'storybook' | 'modern' | 'handwritten';
   animations: 'full' | 'reduced' | 'off';
