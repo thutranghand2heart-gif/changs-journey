@@ -7,7 +7,7 @@ import { chromium, webkit } from 'playwright';
 const origin = process.env.BASE ?? 'http://localhost:4173/';
 const scratch = mkdtempSync(join(tmpdir(), 'changs-v14-test-'));
 const browser = process.env.TEST_BROWSER === 'webkit'
-  ? await webkit.launch()
+  ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE })
   : await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const errors = [];
 const context = () => browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN' });
@@ -26,8 +26,7 @@ async function importDemo(page) {
   await choose(page, page.getByRole('button', { name: 'Chọn tệp' }), 'tests/fixtures/demo-journey.changjourney.json');
   await page.getByRole('button', { name: 'Nhập vào máy' }).click();
   await page.locator('.jhome').waitFor();
-  const skip = page.getByRole('button', { name: 'Bỏ qua' });
-  if (await skip.isVisible()) await skip.click();
+  await page.locator('.opening').waitFor({ state: 'hidden' });
 }
 const route = (page, host, hash) => page.goto(new URL('#' + hash, host).href);
 const dbRows = (page, store) => page.evaluate(name => new Promise((resolve, reject) => {
