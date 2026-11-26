@@ -74,6 +74,7 @@ export interface JourneySettings {
   stickerScale?: number;
   stickerOpacity?: number;
   music?: MusicDesign;
+  sharedArtwork?: Record<string, import('../lib/artwork').ArtAsset>;
   seasonal?: {
     hemisphere?: 'north' | 'south';
     layers?: Partial<Record<SeasonalEffect, boolean>>;
@@ -102,6 +103,7 @@ export interface Journey {
   archived: boolean;
   createdAt: string;
   updatedAt: string;
+  shareMode?: 'view' | 'editable';
   seedKey?: string; // import key from a private journey file — prevents duplicate imports
   // Optional journey-specific content. It lives in the user's private import file, never in the app source.
   coverArt?: 'xmas-skyline';

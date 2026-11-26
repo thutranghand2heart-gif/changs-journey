@@ -30,7 +30,7 @@ export function FeatureLibrary() {
       [t('Dịch nội dung bạn nhập'), `/translate?j=${j.id}`, null, LuGlobe], [t('Tìm kiếm'), `${b}/search`, null, LuSearch],
     ]],
     [t('Phép màu Giáng sinh'), [[t('Advent · Quả cầu tuyết · Chuyến bay của Chang'), `${b}/magic`, 'advent', LuSnowflake], [t('Giao diện & ảnh nền'), `${b}/appearance`, null, LuPalette], [t('Artwork'), '/artwork', null, LuImage], [t('Xưởng âm nhạc'), `${b}/music`, null, LuMusic]]],
-    [t('Riêng tư & bảo vệ'), [[t('Két riêng tư'), '/vault', 'vault', LuLock], [t('Sao lưu & khôi phục'), '/backup', 'backup', LuArchive], [t('Sẵn sàng offline'), `/offline?j=${j.id}`, null, LuWifiOff]]],
+    [t('Riêng tư & bảo vệ'), [[t('Chia sẻ cá nhân'), `${b}/share`, null, LuDownload], [t('Két riêng tư'), '/vault', 'vault', LuLock], [t('Sao lưu & khôi phục'), '/backup', 'backup', LuArchive], [t('Sẵn sàng offline'), `/offline?j=${j.id}`, null, LuWifiOff]]],
   ];
   return (
     <div className="page">

@@ -118,13 +118,24 @@ export async function put<T>(store: StoreName, value: T, silent = false): Promis
   return value;
 }
 
-export async function putMany(entries: { store: StoreName; value: unknown }[]): Promise<void> {
+export async function putMany(entries: { store: StoreName; value: unknown }[], addOnly = false): Promise<void> {
   if (!entries.length) return;
   const db = await openDb();
   const stores = Array.from(new Set(entries.map((e) => e.store)));
   const tx = db.transaction(stores, 'readwrite');
-  for (const e of entries) tx.objectStore(e.store).put(e.value as any);
-  await txDone(tx);
+  const done = txDone(tx);
+  try {
+    for (const { store, value } of entries) {
+      const target = tx.objectStore(store);
+      if (addOnly) target.add(value);
+      else target.put(value);
+    }
+  } catch (error) {
+    tx.abort();
+    await done.catch(() => undefined);
+    throw error;
+  }
+  await done;
   notify();
 }
 

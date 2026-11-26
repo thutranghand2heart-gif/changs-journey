@@ -14,7 +14,7 @@ export async function collectAll(): Promise<Dataset> {
   return { stores, blobs };
 }
 
-function entriesOf(data: Dataset): { store: StoreName; value: unknown }[] {
+export function entriesOf(data: Dataset): { store: StoreName; value: unknown }[] {
   const out: { store: StoreName; value: unknown }[] = [];
   for (const s of STORES) {
     for (const r of data.stores[s] ?? []) {

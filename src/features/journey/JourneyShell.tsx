@@ -3,7 +3,7 @@ import { LuHouse, LuBookOpen, LuMap, LuCamera, LuWallet } from 'react-icons/lu';
 import type { Activity, Day, Journey, Place } from '../../db/schema';
 import * as db from '../../db/idb';
 import { go, useLive } from '../../ui/core';
-import { ArtIcon } from '../../ui/art';
+import { ArtIcon, JourneyArtwork } from '../../ui/art';
 import { seasonalTheme, themeStyle, tokensFor } from '../../lib/themes';
 import { t } from '../../lib/i18n';
 import { BgLayer } from './Background';
@@ -65,15 +65,17 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
   const primary = TABS.some((x) => x.key === tab);
   return (
     <Ctx.Provider value={data}>
+      <JourneyArtwork.Provider value={s.sharedArtwork ? { id: 'artwork', assets: s.sharedArtwork } : null}>
       <div className={`journey-root theme-${s.theme} font-${s.fontStyle}`} style={themeStyle(tk, s.fontStyle)}>
         {bg && primary && <BgLayer bg={bg} />}
         {/* V1.3: the celestial sky also on the other emerald pages (Home draws its own above the tree layer) */}
         {!s.seasonal && SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
-        {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-card' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} />}
+        {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-doc' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} />}
         {s.treeArt?.placement === 'journey' && <div className="tree-stage" style={{ width: `${86 * (s.treeArt.scale ?? 1)}vw` }} aria-hidden="true"><JourneyTree journey={data.journey} animate={!reduced && s.animations === 'full'} lights={s.decorations} /></div>}
         <div className="journey-content">{children(data!)}</div>
         <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />
       </div>
+      </JourneyArtwork.Provider>
     </Ctx.Provider>
   );
 }

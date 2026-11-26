@@ -50,7 +50,7 @@ export function Library() {
         {sel && (
           <div className="menu-list">
             <button onClick={() => go(`/j/${sel.id}`)}>{t('📖 Mở chuyến đi')}</button>
-            <button onClick={() => (setEdit(sel), setSel(null))}>{t('✏️ Sửa thông tin / đổi tên')}</button>
+            {sel.shareMode !== 'view' && <button onClick={() => (setEdit(sel), setSel(null))}>{t('✏️ Sửa thông tin / đổi tên')}</button>}
             <button onClick={async () => (await updateJourney(sel.id, { pinned: !sel.pinned }), setSel(null), toast(sel.pinned ? t('Đã bỏ ghim') : t('Đã ghim')))}>📌 {sel.pinned ? t('Bỏ ghim') : t('Ghim')}</button>
             <button onClick={async () => (await updateJourney(sel.id, { archived: !sel.archived }), setSel(null), toast(sel.archived ? t('Đã bỏ lưu trữ') : t('Đã lưu trữ (không xóa)')))}>🗄️ {sel.archived ? t('Bỏ lưu trữ') : t('Lưu trữ')}</button>
             <button className="danger-text" onClick={() => (setDel(sel), setSel(null))}>{t('🗑️ Xóa vĩnh viễn…')}</button>

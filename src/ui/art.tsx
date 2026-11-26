@@ -1,10 +1,13 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { artBlob, getArtwork, type ArtAsset, type ArtVariant, type ArtworkState } from '../lib/artwork';
 import { useBlobUrl, useLive } from './core';
 
 const EMPTY: ArtworkState = { id: 'artwork', assets: {} };
+export const JourneyArtwork = createContext<ArtworkState | null>(null);
 export function useArtwork(): ArtworkState {
-  return useLive(getArtwork, [], EMPTY)[0];
+  const scoped = useContext(JourneyArtwork);
+  const global = useLive(getArtwork, [], EMPTY)[0];
+  return scoped ?? global;
 }
 export function useArt(id: string): ArtAsset | undefined {
   return useArtwork().assets[id];

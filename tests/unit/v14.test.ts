@@ -29,3 +29,51 @@ test('playlist navigation wraps only when requested and shuffle avoids the curre
   assert.equal(nextTrack(tracks, 1, 1, false, .99), 0);
   assert.equal(audioMime({ name: 'Bell.M4A', type: '' }), 'audio/mp4');
 });
+
+import JSZip from 'jszip';
+import { buildDemoBundle } from '../fixtures/demoJourney';
+import { remapAsNew, type Dataset } from '../../src/lib/backup';
+import { makeShare, parseShare, selectShareData } from '../../src/lib/share';
+
+test('share preserves selected design and media, excludes sensitive records, and remaps as a copy', async () => {
+  const { journey, days, docs, expenses, activities, places } = buildDemoBundle();
+  const image = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const record = { id: 'synthetic-art', journeyId: journey.id, size: image.length, mime: 'image/png', name: 'synthetic.png' };
+  journey.settings = { ...journey.settings, treeArt: { dx: 16, placement: 'home', blobId: record.id }, seasonal: { layers: { stars: true } } };
+  const source: Dataset = {
+    stores: { journeys: [journey], days, docs, expenses, activities, places, blobs: [record] },
+    blobs: new Map([[record.id, image]]),
+  };
+  const design = selectShareData(source, journey, { design: true, music: false, itinerary: true, memories: false, storybook: false, poses: false, food: false, postcards: false }, journey.settings, {});
+  assert.equal(design.stores.docs, undefined);
+  assert.equal(design.stores.expenses, undefined);
+  assert.ok(design.stores.activities!.every(r => !r.documentIds.length && !r.expenseIds.length));
+  assert.equal(design.stores.journeys![0].hotel, undefined);
+  const raw = await makeShare(design, 'view', '1.4.0', 'test-only password');
+  await assert.rejects(parseShare(raw), /NEED_SHARE_PASSWORD/);
+  await assert.rejects(parseShare(raw, 'incorrect'));
+  const parsed = await parseShare(raw, 'test-only password');
+  assert.equal(parsed.mode, 'view');
+  assert.deepEqual(parsed.data.stores.journeys![0].settings.treeArt, journey.settings.treeArt);
+  assert.deepEqual(parsed.data.blobs.get(record.id), image);
+  const fresh = remapAsNew(parsed.data, '');
+  assert.notEqual(fresh.stores.journeys![0].id, journey.id);
+  assert.ok(fresh.blobs.has(fresh.stores.journeys![0].settings.treeArt.blobId));
+});
+
+test('share rejects a compressed archive, unsafe path, and changed data', async () => {
+  const zip = new JSZip();
+  zip.file('manifest.json', '{}');
+  zip.file('data.json', 'a'.repeat(300));
+  await assert.rejects(parseShare(await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' })));
+  zip.file('../outside.json', '{}', { createFolders: false });
+  await assert.rejects(parseShare(await zip.generateAsync({ type: 'uint8array', compression: 'STORE' })));
+  const { journey } = buildDemoBundle();
+  const source: Dataset = { stores: { journeys: [journey] }, blobs: new Map() };
+  const shared = selectShareData(source, journey, { design: false, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false }, journey.settings, {});
+  const raw = await makeShare(shared, 'editable', '1.4.0');
+  const at = new TextDecoder().decode(raw).indexOf('Winter Lights Demo');
+  assert.ok(at > 0);
+  raw[at] ^= 1;
+  await assert.rejects(parseShare(raw));
+});

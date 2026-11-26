@@ -865,3 +865,4 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .flamboyant-canopy b:nth-child(4) { --petal-index: 3; }
 .flamboyant-canopy b:nth-child(5) { --petal-index: 4; }
 @keyframes flamboyant-bloom { 0%, 100% { transform: scale(.2) rotate(-24deg); opacity: .35; } 28%, 75% { transform: scale(1) rotate(12deg); opacity: .8; } }
+.share-image { display: block; max-width: 100%; max-height: 60vh; object-fit: contain; margin: auto; }

@@ -79,6 +79,7 @@ export function GlobalHome() {
       <Sheet open={menu} onClose={() => setMenu(false)} title={t('Menu')}>
         <nav className="menu-list">
           <button onClick={() => go('/import')}><LuFileUp /> {' '}{t('Nhập hành trình từ tệp')}</button>
+          <button onClick={() => go('/share-import')}><LuFileUp /> {' '}{t('Nhập tệp .changshare')}</button>
           <button onClick={() => go('/library')}><LuLibrary /> {' '}{t('Thư viện hành trình')}</button>
           <button onClick={() => go('/world')}><LuGlobe /> {' '}{t('My Travel World')}</button>
           <button onClick={() => go('/backup')}><LuShieldCheck /> {' '}{t('Trung tâm bảo vệ kỷ niệm (sao lưu)')}</button>

@@ -22,6 +22,7 @@ import { VaultPage } from './features/global/Vault';
 import { BackupPage } from './features/global/Backup';
 import { OfflinePage } from './features/global/Offline';
 import { ImportJourneyPage } from './features/global/ImportJourney';
+import { ShareExport, ShareImport, SharedJourney } from './features/global/Share';
 import { JourneyShell } from './features/journey/JourneyShell';
 import { JourneyHome } from './features/journey/JourneyHome';
 import { JourneyTab } from './features/journey/JourneyTab';
@@ -108,6 +109,8 @@ function Router() {
       return <BackupPage />;
     case 'offline':
       return <OfflinePage />;
+    case 'share-import':
+      return <ShareImport />;
     case 'import':
       return <ImportJourneyPage />;
     case 'translate':
@@ -118,7 +121,7 @@ function Router() {
       return <BackgroundEditor back="/" />;
     case 'j':
       if (!b) return <GlobalHome />;
-      return <JourneyShell id={b} tab={c ?? ''}>{() => <JourneyRoute c={c} d={d} e={e} />}</JourneyShell>;
+      return <JourneyShell id={b} tab={c ?? ''}>{data => data.journey.shareMode === 'view' ? <SharedJourney tab={c} /> : <JourneyRoute c={c} d={d} e={e} />}</JourneyShell>;
     default:
       go('/');
       return null;
@@ -171,6 +174,8 @@ function JourneyRoute({ c, d, e }: { c?: string; d?: string; e?: string }) {
       return <ChecklistPage />;
     case 'emergency':
       return <EmergencyPage />;
+    case 'share':
+      return <ShareExport />;
     case 'music':
       return <MusicStudio />;
     case 'magic':
