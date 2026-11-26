@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import type { FoodEntry, Memory, ThemeId, WalletDoc } from '../../db/schema';
-import { db, saveFileAsBlob, updateJourneySettings } from '../../db/repo';
+import { useMemo, useRef, useState } from 'react';
+import type { FoodEntry, Memory, ThemeId, TreeDesign, WalletDoc } from '../../db/schema';
+import { saveFileAsBlob, updateJourneySettings } from '../../db/repo';
 import { Confirm, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 import { search } from '../../lib/search';
@@ -8,7 +8,8 @@ import { THEMES } from '../../lib/themes';
 import { LanguageList } from '../../ui/Language';
 import { t } from '../../lib/i18n';
 import { useCt } from '../../ui/contentTx';
-import { ArtIcon, useArtUrl } from '../../ui/art';
+import { JourneyTree } from "../../art/TreeArt";
+import { ArtIcon } from '../../ui/art';
 import { LuBookHeart, LuImages, LuBookOpen, LuFrame, LuGift, LuPenLine, LuMail, LuHourglass, LuSparkles, LuDownload, LuUtensils, LuReceipt, LuPlane, LuTrainFront, LuCloudSun, LuListChecks, LuLanguages, LuPhone, LuGlobe, LuSearch, LuSnowflake, LuPalette, LuImage, LuLock, LuArchive, LuWifiOff, LuCalendarDays, LuMapPin, LuHeart, LuFileText } from 'react-icons/lu';
 
 type Feat = [label: string, path: string, art: string | null, Icon: any];
@@ -94,7 +95,7 @@ export function AppearancePage() {
   const [custom, setCustom] = useState(s.customColors ?? { bg: '#1d2b3a', accent: '#e0c38c', card: 'rgba(29,43,58,0.6)', text: '#fdf8f0' });
   return (
     <div className="page">
-      <PageHeader title={t('Giao diện')} sub={t('Chỉ áp dụng cho “{0}”', ct('journeys', j, 'title'))} back={`/j/${j.id}`} />
+      <PageHeader title={t('Xưởng thiết kế cá nhân')} sub={t('Chỉ áp dụng cho “{0}”', ct('journeys', j, 'title'))} back={`/j/${j.id}`} />
       <div className="stack">
         <section className="card">
           <h4>🌐 {t('Ngôn ngữ giao diện')}</h4>
@@ -117,7 +118,7 @@ export function AppearancePage() {
           </div>
         )}
         <StickerSettings />
-        {j.settings.theme === 'christmas-emerald' && <TreePlacement />}
+        <TreePlacement />
         <button className="btn small" onClick={() => go('/artwork')}>{t('Artwork (Christmas Collection)')}</button>
         <Field label={t('Kiểu chữ')}>
           <select value={s.fontStyle} onChange={(e: any) => set({ fontStyle: e.target.value })}><option value="storybook">{t('Storybook (có chân)')}</option><option value="modern">{t('Hiện đại')}</option><option value="handwritten">{t('Viết tay')}</option></select>
@@ -147,7 +148,6 @@ function StickerSettings() {
     if (!f) return;
     const rec = await saveFileAsBlob(f, f.name, j.id); // original bytes, unchanged
     await updateJourneySettings(j.id, { countdownStickerBlobId: rec.id });
-    if (id) await db.del('blobs', id);
     toast(t('Đã lưu nhãn dán trên máy này'));
   };
   return (
@@ -159,25 +159,85 @@ function StickerSettings() {
         <button className="btn small" data-testid="sticker-import" onClick={pick}>{id ? t('Thay ảnh') : t('Nhập ảnh')}</button>
         {id && <button className="btn small ghost" onClick={() => setDel(true)}>{t('Gỡ ảnh')}</button>}
       </div>
-      <Confirm open={del} title={t('Gỡ nhãn dán?')} body={t('Thanh đếm ngược sẽ dùng hình mặc định. Ảnh sẽ bị xóa khỏi máy này (bản sao lưu cũ vẫn còn).')} onConfirm={async () => { await updateJourneySettings(j.id, { countdownStickerBlobId: undefined }); if (id) await db.del('blobs', id); }} onClose={() => setDel(false)} />
+      <Field label={t('Kích thước')}><input type="range" min=".5" max="1.4" step=".05" value={j.settings.stickerScale ?? 1} onChange={(e: any) => void updateJourneySettings(j.id, { stickerScale: Number(e.target.value) })} /></Field>
+      <Field label={t('Độ trong suốt')}><input type="range" min=".15" max="1" step=".05" value={j.settings.stickerOpacity ?? 1} onChange={(e: any) => void updateJourneySettings(j.id, { stickerOpacity: Number(e.target.value) })} /></Field>
+      <button className="btn small ghost" onClick={() => updateJourneySettings(j.id, { stickerScale: undefined, stickerOpacity: undefined })}>{t('Đặt lại')}</button>
+      <Confirm open={del} title={t('Gỡ nhãn dán?')} body={t('Thanh đếm ngược sẽ dùng hình mặc định.')} onConfirm={async () => { await updateJourneySettings(j.id, { countdownStickerBlobId: undefined }); }} onClose={() => setDel(false)} />
     </section>
   );
 }
 
-/** Position & size of the official tree artwork on this journey's Home (does not edit the image). */
+/** Draft edits stay in the preview until the owner saves. */
 function TreePlacement() {
   const { journey: j } = useJourney();
-  const url = useArtUrl('tree', 'thumb');
-  if (!url) return null;
-  const ta = j.settings.treeArt ?? {};
-  const set = (k: 'scale' | 'dx' | 'dy', v: number) => updateJourneySettings(j.id, { treeArt: { ...ta, [k]: v } });
+  const toast = useToast();
+  const [draft, setDraft] = useState<TreeDesign | null>(null);
+  const [previous, setPrevious] = useState<TreeDesign | null>(null);
+  const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const committed = j.settings.treeArt ?? {};
+  const update = (patch: Partial<TreeDesign>) => {
+    if (!draft) return;
+    setPrevious(draft);
+    setDraft({ ...draft, ...patch });
+  };
+  const image = async () => {
+    const [file] = await pickFiles('image/png,image/jpeg,image/webp,image/gif');
+    if (!file) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      bitmap.close();
+      const blob = await saveFileAsBlob(file, file.name, j.id);
+      update({ blobId: blob.id });
+    } catch {
+      toast(t('Không đọc được ảnh.'));
+    }
+  };
   return (
-    <section className="card" data-testid="tree-placement">
+    <section className="card stack-s" data-testid="tree-placement">
       <h4>{t('🎄 Cây thông trên trang chủ')}</h4>
-      <label className="small">{t('Kích thước')} <input type="range" min="0.7" max="1.35" step="0.05" value={ta.scale ?? 1} onChange={(e: any) => set('scale', +e.target.value)} /></label>
-      <label className="small">{t('Ngang')} <input type="range" min="-30" max="20" step="1" value={ta.dx ?? 0} onChange={(e: any) => set('dx', +e.target.value)} /></label>
-      <label className="small">{t('Dọc')} <input type="range" min="-15" max="25" step="1" value={ta.dy ?? 0} onChange={(e: any) => set('dy', +e.target.value)} /></label>
-      <button className="btn small ghost" onClick={() => updateJourneySettings(j.id, { treeArt: {} })}>{t('Đặt lại')}</button>
+      {!draft ? <button className="btn small" onClick={() => { setPrevious(null); setDraft(committed); }}><LuPenLine size={16} /> {t('edit')}</button> : <>
+        <div className="tree-design-preview">
+          <div style={{ height: '100%', transform: `scaleX(${draft.scale ?? 1})` }}>
+            <JourneyTree journey={{ ...j, settings: { ...j.settings, treeArt: { ...draft, placement: 'hero' } } }} animate={false} lights={false} />
+          </div>
+          <button className="btn small" aria-label={t('Kéo cây thông')} onPointerDown={(event: PointerEvent) => {
+            (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+            setPrevious(draft);
+            drag.current = { x: event.clientX, y: event.clientY, dx: draft.dx ?? 0, dy: draft.dy ?? 0 };
+          }} onPointerMove={(event: PointerEvent) => {
+            const start = drag.current;
+            if (!start) return;
+            const clamp = (value: number) => Math.max(-70, Math.min(70, Math.round(value)));
+            setDraft({ ...draft, dx: clamp(start.dx + (event.clientX - start.x) / 2), dy: clamp(start.dy + (event.clientY - start.y) / 2) });
+          }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}><LuPenLine size={16} /></button>
+        </div>
+        <Field label={t('Vị trí hiển thị')}><select value={draft.placement ?? ''} onChange={(e: any) => update({ placement: e.target.value || undefined })}>
+          <option value="">{t('Mặc định')}</option>
+          <option value="hero">{t('Chỉ phần đầu trang chủ')}</option>
+          <option value="fixed">{t('Cố định khi cuộn')}</option>
+          <option value="home">{t('Suốt trang chủ')}</option>
+          <option value="journey">{t('Nền toàn chuyến đi')}</option>
+        </select></Field>
+        <Field label={t('Chiều rộng')}><input type="range" min=".5" max="1.6" step=".05" value={draft.scale ?? 1} onChange={(e: any) => {
+          const scale = Number(e.target.value);
+          update({ scale, heightScale: draft.locked === false ? draft.heightScale : scale / (draft.scale ?? 1) * (draft.heightScale ?? 1) });
+        }} /></Field>
+        <label><input type="checkbox" checked={draft.locked !== false} onChange={(e: any) => update({ locked: e.target.checked })} /> {t('Khóa tỷ lệ')}</label>
+        {draft.locked === false && <Field label={t('Chiều cao')}><input type="range" min=".5" max="1.6" step=".05" value={draft.heightScale ?? 1} onChange={(e: any) => update({ heightScale: Number(e.target.value) })} /></Field>}
+        <Field label={t('Ngang')}><input type="range" min="-70" max="70" value={draft.dx ?? 0} onChange={(e: any) => update({ dx: Number(e.target.value) })} /></Field>
+        <Field label={t('Dọc')}><input type="range" min="-70" max="70" value={draft.dy ?? 0} onChange={(e: any) => update({ dy: Number(e.target.value) })} /></Field>
+        <Field label={t('Độ trong suốt')}><input type="range" min=".15" max="1" step=".05" value={draft.opacity ?? 1} onChange={(e: any) => update({ opacity: Number(e.target.value) })} /></Field>
+        <div className="row wrap gap-s">
+          <button className="btn small" onClick={image}>{t('Thay ảnh')}</button>
+          <button className="btn small ghost" onClick={() => { setPrevious(draft); setDraft({}); }}>{t('Đặt lại')}</button>
+          <button className="btn small ghost" disabled={!previous} onClick={() => { setDraft(previous); setPrevious(null); }}>{t('Hoàn tác')}</button>
+          <button className="btn small ghost" onClick={() => setDraft(null)}>{t('cancel')}</button>
+          <button className="btn small primary" onClick={async () => {
+            await updateJourneySettings(j.id, { treeArt: draft });
+            setDraft(null);
+          }}>{t('save')}</button>
+        </div>
+      </>}
     </section>
   );
 }

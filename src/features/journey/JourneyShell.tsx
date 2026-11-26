@@ -7,6 +7,7 @@ import { ArtIcon } from '../../ui/art';
 import { themeStyle, tokensFor } from '../../lib/themes';
 import { t } from '../../lib/i18n';
 import { BgLayer } from './Background';
+import { JourneyTree } from '../../art/TreeArt';
 import { Snow } from '../../art/Snow';
 import { useApp } from '../../ui/app-context';
 import { todayIn } from '../../lib/time';
@@ -61,6 +62,7 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
         {bg && primary && <BgLayer bg={bg} />}
         {/* V1.3: the celestial sky also on the other emerald pages (Home draws its own above the tree layer) */}
         {SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
+        {s.treeArt?.placement === 'journey' && <div className="tree-stage" style={{ width: `${86 * (s.treeArt.scale ?? 1)}vw` }} aria-hidden="true"><JourneyTree journey={data.journey} animate={!reduced && s.animations === 'full'} lights={s.decorations} /></div>}
         <div className="journey-content">{children(data)}</div>
         <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />
       </div>

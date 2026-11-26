@@ -45,7 +45,7 @@ export function CountdownSleigh({ journey: j, progress, leftLabel, rightLabel }:
   // V1.2.2 geometry — one control, two views of the same progress value p:
   //  • the visual rail spans 88% of the card width, centred, the knob sits at p along it;
   //  • the sticker travels the real free range [0, w − thumbW] at the same p, so it is never clipped at either end.
-  const thumbW = url ? Math.round(Math.min(300, Math.max(180, w * 0.62))) : 56;
+  const thumbW = url ? Math.round(Math.min(w || 300, Math.min(300, Math.max(180, w * 0.62)) * (j.settings.stickerScale ?? 1))) : 56;
   const thumbH = url ? thumbW / aspect : 30;
   const maxX = Math.max(0, w - thumbW);
   const cardPad = 16; // .countdown-card horizontal padding — the rail is measured against the whole card
@@ -130,7 +130,7 @@ export function CountdownSleigh({ journey: j, progress, leftLabel, rightLabel }:
           {...handlers}
         >
           {url ? (
-            <img src={url} alt="" draggable={false} onLoad={(e: any) => e.target.naturalWidth && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />
+            <img style={{ opacity: j.settings.stickerOpacity }} src={url} alt="" draggable={false} onLoad={(e: any) => e.target.naturalWidth && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />
           ) : (
             <svg viewBox="0 0 56 30" width="56" height="30" aria-hidden="true">
               <path d="M6 20h34c6 0 9-4 9-9" fill="none" stroke="#D5B477" strokeWidth="2.4" strokeLinecap="round" />

@@ -31,6 +31,18 @@ export interface BackgroundSetting {
   blur: number; // px 0..12
 }
 
+/** Optional fields extend the existing IndexedDB record without rewriting V1.3 data. */
+export interface TreeDesign {
+  scale?: number;
+  dx?: number;
+  dy?: number;
+  heightScale?: number;
+  opacity?: number;
+  locked?: boolean;
+  blobId?: ID;
+  placement?: 'hero' | 'fixed' | 'home' | 'journey';
+}
+
 export interface JourneySettings {
   theme: ThemeId;
   customColors?: { bg: string; accent: string; card: string; text: string };
@@ -43,7 +55,9 @@ export interface JourneySettings {
   rotateBackgrounds: ID[]; // optional per-day rotation blob ids for home
   coverBlobId?: ID;
   countdownStickerBlobId?: ID;
-  treeArt?: { scale?: number; dx?: number; dy?: number };
+  treeArt?: TreeDesign;
+  stickerScale?: number;
+  stickerOpacity?: number;
   poseAlbums?: string[]; // user-created Pose Book albums // position/size of the official tree artwork on Home // personal countdown sleigh sticker (local only, original PNG kept as imported)
   exchangeRates?: { KRW?: ManualRate; VND?: ManualRate };
 }

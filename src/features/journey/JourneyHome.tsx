@@ -40,6 +40,9 @@ export function JourneyHome() {
   const motionOff = reduced || s.animations === 'off';
   const isXmas = s.theme === 'christmas-emerald';
   const treeArt = useArtUrl('tree', 'thumb');
+  const placement = s.treeArt?.placement;
+  const inHero = placement === 'hero' || (!placement && !!treeArt);
+  const showTree = isXmas || !!placement;
   const [opening, setOpening] = useState(() => s.openingAnimation && !seenOpening.has(j.id) && !motionOff);
   const [playing, setPlaying] = useState(isPlaying());
   useEffect(() => onAudio(setPlaying), []);
@@ -67,9 +70,9 @@ export function JourneyHome() {
 
   return (
     <div className={`jhome ${isXmas ? 'xmas' : 'themed'}`}>
-      {isXmas ? (
-        !treeArt && (
-          <div className="tree-stage" aria-hidden="true">
+      {showTree ? (
+        !inHero && placement !== 'journey' && (
+          <div className={`tree-stage ${placement === 'home' ? 'tree-home' : ''}`} style={placement ? { width: `${86 * (s.treeArt?.scale ?? 1)}vw` } : undefined} aria-hidden="true">
             <JourneyTree journey={j} animate={!motionOff} lights={s.decorations} />
           </div>
         )
@@ -88,13 +91,13 @@ export function JourneyHome() {
           <button className="icon-btn glass" aria-label={t('Giao diện & ảnh nền')} onClick={() => go(`${base}/appearance`)}><LuPalette size={20} /></button>
         </div>
 
-        <section className={`hero ${isXmas && treeArt ? 'hero-tree' : ''}`} style={isXmas && treeArt ? ({ '--tree-w': `${Math.round(52 * (s.treeArt?.scale ?? 1))}%` } as any) : undefined}>
+        <section className={`hero ${showTree && inHero ? 'hero-tree' : ''}`} style={showTree && inHero ? ({ '--tree-w': `${Math.round(52 * (s.treeArt?.scale ?? 1))}%` } as any) : undefined}>
           <div className="hero-text">
             <p className="hero-kicker">{j.subtitle ? <Tx s="journeys" r={j} f="subtitle" /> : j.destinations.join(' · ')}</p>
             <h1 className="hero-title display"><BalancedTitle text={ct('journeys', j, 'title')} lang={getLang()} /></h1>
             <p className="hero-dates"><LuCalendar size={14} /> {fmtShort(j.startDate)} – {fmtShort(j.endDate)}, {j.endDate.slice(0, 4)}</p>
           </div>
-          {isXmas && treeArt && (
+          {showTree && inHero && (
             <div className="hero-tree-art" aria-hidden="true">
               <JourneyTree journey={j} animate={!motionOff} lights={s.decorations} />
             </div>

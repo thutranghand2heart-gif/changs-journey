@@ -1,4 +1,5 @@
 import type { Journey } from '../db/schema';
+import { useBlobUrl } from '../ui/core';
 import { useArtUrl } from '../ui/art';
 import { ChristmasTree } from './Tree';
 
@@ -11,13 +12,16 @@ const LIGHTS: [number, number, number][] = [
 
 /** Official "Chang's Tree of Wanderlust" when imported; otherwise the built-in SVG tree. */
 export function JourneyTree({ journey: j, animate, lights }: { journey: Journey; animate: boolean; lights: boolean }) {
-  const url = useArtUrl('tree', 'disp');
-  if (!url) return <ChristmasTree animate={animate} lights={lights} />;
+  const official = useArtUrl('tree', 'disp');
   const ta = j.settings.treeArt ?? {};
+  const { url: custom } = useBlobUrl(ta.blobId);
+  const url = custom ?? official;
+  if (!url && !ta.placement) return <ChristmasTree animate={animate} lights={lights} />;
+  const transform = `translate(${ta.dx ?? 0}%, ${ta.dy ?? 0}%) scaleY(${ta.heightScale ?? 1})`;
   return (
-    <div className={`tree-art ${animate ? 'animated' : ''}`} style={{ transform: `translate(${ta.dx ?? 0}%, ${ta.dy ?? 0}%)` }} data-testid="tree-art">
-      <img src={url} alt="" draggable={false} decoding="async" />
-      {lights && (
+    <div className={`tree-art ${animate ? 'animated' : ''}`} style={{ transform, opacity: ta.opacity }} data-testid="tree-art">
+      {url ? <img src={url} alt="" draggable={false} decoding="async" /> : <ChristmasTree animate={animate} lights={lights} />}
+      {lights && official && !custom && (
         <div className="tree-lights" aria-hidden="true">
           {LIGHTS.map(([x, y, s], i) => (
             <span key={i} style={{ left: `${x * 100}%`, top: `${y * 100}%`, width: `${s * 100}%`, animationDelay: `${(i * 0.37) % 2.6}s` }} />
