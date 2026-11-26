@@ -200,6 +200,7 @@ try {
   console.log('✔ Editable Copy can coexist with View Only in the same independent recipient');
 
   await route(p, origin, tripPath + '/share');
+  await p.getByLabel('Chế độ của người nhận').selectOption('view');
   await p.getByLabel('Vé, đặt chỗ và mã QR').check();
   await p.getByRole('button', { name: 'Xem trước' }).click();
   await p.getByText('Demo flight', { exact: true }).waitFor();
