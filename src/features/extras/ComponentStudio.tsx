@@ -26,7 +26,17 @@ export function ComponentStudio() {
   const [scope, setScope] = useState<Scope>('component');
   const [target, setTarget] = useState('documents');
   const [draft, setDraft] = useState<ComponentDesign | null>(null);
-  const [previous, setPrevious] = useState<ComponentDesign | null>(null);
+  const [history, setHistory] = useState<ComponentDesign[]>([]);
+  const [future, setFuture] = useState<ComponentDesign[]>([]);
+  function remember(design: ComponentDesign) {
+    setHistory(items => [...items.slice(-23), design]);
+    setFuture([]);
+  }
+  function startEditing(design: ComponentDesign) {
+    setHistory([]);
+    setFuture([]);
+    setDraft(design);
+  }
   const [presetName, setPresetName] = useState('');
   const [presetId, setPresetId] = useState('');
   const [busy, setBusy] = useState(false);
@@ -64,7 +74,7 @@ export function ComponentStudio() {
   };
   const change = (patch: Partial<ComponentDesign>) => {
     if (!draft) return;
-    setPrevious(draft);
+    remember(draft);
     setDraft({ ...draft, ...patch });
   };
   const importImage = async () => {
@@ -135,18 +145,18 @@ export function ComponentStudio() {
     if (!requested || !Object.prototype.hasOwnProperty.call(targets, requested)) return;
     setScope('component');
     setTarget(requested);
-    setDraft(js.componentOverrides?.[requested] ?? {});
+    startEditing(js.componentOverrides?.[requested] ?? {});
     const frame = requestAnimationFrame(() => document.getElementById('component-studio')?.scrollIntoView());
     return () => cancelAnimationFrame(frame);
   }, [requested, journey.id]);
 
   const drag = useRef<{ draft: ComponentDesign; x: number; y: number } | null>(null);
-  const gesture = (resize: boolean) => ({
+  const gesture = (resize: false | 'both' | 'width' | 'height') => ({
     onPointerDown: (event: PointerEvent) => {
       if (!draft) return;
       (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
       drag.current = { draft, x: event.clientX, y: event.clientY };
-      setPrevious(draft);
+      remember(draft);
     },
     onPointerMove: (event: PointerEvent) => {
       const start = drag.current;
@@ -159,8 +169,14 @@ export function ComponentStudio() {
         return;
       }
       const oldWidth = prior.width ?? 36, oldHeight = prior.height ?? 36;
-      const width = limit(oldWidth + dx, 12, 90);
-      const height = limit(prior.lockRatio ? oldHeight * width / oldWidth : oldHeight + dy, 12, 90);
+      let width = resize === 'height' ? oldWidth : limit(oldWidth + dx, 12, 90);
+      let height = resize === 'width' ? oldHeight : limit(oldHeight + dy, 12, 90);
+      if (prior.lockRatio) {
+        const factor = resize === 'height' ? height / oldHeight : width / oldWidth;
+        const safeFactor = Math.max(12 / Math.min(oldWidth, oldHeight), Math.min(90 / Math.max(oldWidth, oldHeight), factor));
+        width = limit(oldWidth * safeFactor, 12, 90);
+        height = limit(oldHeight * safeFactor, 12, 90);
+      }
       setDraft({ ...prior, width, height });
     },
     onPointerUp: () => { drag.current = null; },
@@ -184,16 +200,28 @@ export function ComponentStudio() {
     <Field label={t('Thành phần')}><select disabled={!!draft} value={target} onChange={(event: any) => setTarget(event.target.value)}>
       {Object.entries(targets).map(([id, label]) => <option key={id} value={id}>{id.startsWith('tab-') ? t('Tab: {0}', label) : id.startsWith('library:') ? t('Thư viện: {0}', label) : label}</option>)}
     </select></Field>
-    <div className="design-sample glass-card" style={designStyle(sample)}>
-      <DesignVisual design={sample} fallback={<LuImage size={26} />} />
-      <span>{sample.label || targets[target]}</span>
-      {draft && <div className="design-handles">
+    <div className="design-canvas">
+      <button type="button" className="design-sample glass-card" style={designStyle(sample)}
+        aria-pressed={!!draft} onClick={() => { if (!draft) startEditing(map[target] ?? {}); }}
+        {...(draft ? gesture(false) : {})}>
+        <DesignVisual design={sample} fallback={<LuImage size={40} />} />
+        <span>{sample.label || targets[target]}</span>
+      </button>
+      {draft && <div className="design-handles" aria-label={t('Công cụ thiết kế')}>
         <button className="btn small" aria-label={t('Kéo thành phần')} {...gesture(false)}><LuMove size={16} /></button>
-        <button className="btn small" aria-label={t('Kéo để đổi kích thước')} {...gesture(true)}><LuMaximize2 size={16} /></button>
+        <button className="btn small" aria-label={t('Kéo để đổi kích thước')} {...gesture('both')}><LuMaximize2 size={16} /></button>
+        <button className="btn small" aria-label={t('Chiều rộng')} {...gesture('width')}>↔</button>
+        <button className="btn small" aria-label={t('Chiều cao')} {...gesture('height')}>↕</button>
       </div>}
     </div>
-    {!draft ? <button className="btn small" onClick={() => { setDraft(map[target] ?? {}); setPrevious(null); }}><LuPenLine size={16} /> {t('edit')}</button> : <>
-      <button className="btn small" onClick={importImage}>{t('Nhập ảnh')}</button>
+    {!draft ? <button className="btn small" onClick={() => startEditing(map[target] ?? {})}><LuPenLine size={16} /> {t('edit')}</button> : <>
+      <div className="row wrap gap-s">
+        <button className="btn small" onClick={importImage}>{t('Nhập ảnh')}</button>
+        <label className="toggle-row"><input type="checkbox" checked={!!draft.lockRatio} onChange={(event: any) => change({ lockRatio: event.target.checked })} /> {t('Khóa tỷ lệ')}</label>
+        </div>
+      <details className="design-advanced">
+        <summary>{t('Nâng cao')}</summary>
+        <div className="stack-s">
       {!!Object.keys(art.assets).length && <Field label={t('Artwork')}><select value="" onChange={(event: any) => void pickAsset(event.target.value)}>
         <option value="">{t('Chọn ảnh từ thư viện')}</option>
         {Object.values(art.assets).map(asset => <option key={asset.id} value={asset.id}>{asset.name}</option>)}
@@ -203,14 +231,24 @@ export function ComponentStudio() {
         <input type="number" min={min} max={max} step={key === 'opacity' ? '.05' : '1'} value={draft[key] ?? ''}
           onChange={(event: any) => change({ [key]: event.target.value === '' ? undefined : Math.max(min, Math.min(max, Number(event.target.value))) })} />
       </Field>)}
-      <label><input type="checkbox" checked={!!draft.lockRatio} onChange={(event: any) => change({ lockRatio: event.target.checked })} /> {t('Khóa tỷ lệ')}</label>
       <Field label={t('Màu nền')}><input type="color" value={draft.background ?? '#103b31'} onChange={(event: any) => change({ background: event.target.value })} /></Field>
       <Field label={t('Màu viền')}><input type="color" value={draft.border ?? '#d5b477'} onChange={(event: any) => change({ border: event.target.value })} /></Field>
       <label><input type="checkbox" checked={!!draft.glow} onChange={(event: any) => change({ glow: event.target.checked })} /> {t('Ánh sáng')}</label>
       {!required && <label><input type="checkbox" checked={!!draft.hidden} onChange={(event: any) => change({ hidden: event.target.checked })} /> {t('Ẩn mục này')}</label>}
+        </div>
+      </details>
       <div className="row wrap gap-s">
-        <button className="btn small ghost" onClick={() => { setPrevious(draft); setDraft({}); }}>{t('Đặt lại')}</button>
-        <button className="btn small ghost" disabled={!previous} onClick={() => { setDraft(previous); setPrevious(null); }}>{t('Hoàn tác')}</button>
+        <button className="btn small ghost" onClick={() => { remember(draft); setDraft({}); }}>{t('Đặt lại')}</button>
+        <button className="btn small ghost" disabled={!history.length} onClick={() => {
+          setFuture(items => [...items, draft]);
+          setDraft(history.at(-1) ?? {});
+          setHistory(items => items.slice(0, -1));
+        }}>{t('Hoàn tác')}</button>
+        <button className="btn small ghost" disabled={!future.length} onClick={() => {
+          setHistory(items => [...items, draft]);
+          setDraft(future.at(-1) ?? {});
+          setFuture(items => items.slice(0, -1));
+        }}>{t('Làm lại')}</button>
         <button className="btn small ghost" onClick={() => setDraft(null)}>{t('cancel')}</button>
         <button className="btn small primary" onClick={async () => { await write({ ...map, [target]: draft }); setDraft(null); }}>{t('save')}</button>
       </div>

@@ -75,7 +75,7 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
     <div className={`jhome ${isXmas ? 'xmas' : 'themed'}`}>
       {showTree ? (
         !inHero && placement !== 'journey' && (
-          <div className={`tree-stage tree-layer-${s.treeArt?.layer ?? 'back'} ${placement === 'home' ? 'tree-home' : ''}`} style={s.treeArt?.scale ? { width: `${86 * (s.treeArt?.scale ?? 1)}vw` } : undefined} aria-hidden="true">
+          <div className={`tree-stage ${placement ? 'tree-stage-fit' : ''} tree-layer-${s.treeArt?.layer ?? 'back'} ${placement === 'home' ? 'tree-home' : ''}`} style={s.treeArt?.scale ? { width: `${86 * (s.treeArt?.scale ?? 1)}vw` } : undefined} aria-hidden="true">
             <JourneyTree journey={j} animate={!motionOff} lights={s.decorations} />
           </div>
         )

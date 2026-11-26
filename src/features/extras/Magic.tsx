@@ -23,7 +23,7 @@ const DEFAULT_ADVENT = [
 
 export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j } = useJourney();
-  const { reduced: systemReduced } = useApp();
+  const { reduced: systemReduced, settings: globalSettings } = useApp();
   const reduced = systemReduced || j.settings.animations !== 'full';
   const design = j.settings.flight;
   const [door, setDoor] = useState<number | null>(null);
@@ -162,7 +162,7 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
         <button className="link-btn" onClick={() => go(`/j/${j.id}/appearance`)}>{t('Thêm tùy chọn giao diện →')}</button>
       </section>}
 
-      {flight && !reduced && <MagicalFlight blobId={stickerId} mode={flight} design={design} onEnd={() => setFlight(null)} />}
+      {flight && !reduced && <MagicalFlight blobId={stickerId} mode={flight} design={design} economy={globalSettings.performanceMode} onEnd={() => setFlight(null)} />}
       {shake > 0 && !reduced && <div className="magic-snow"><Snow key={shake} density={0.6} burst={40} /></div>}
     </div>
   );

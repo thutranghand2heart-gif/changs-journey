@@ -51,7 +51,7 @@ export function flightAt(s: number, closed: boolean): Pt {
   return [catmull(a[0], b[0], c[0], d[0], u), catmull(a[1], b[1], c[1], d[1], u), catmull(a[2], b[2], c[2], d[2], u)];
 }
 
-export function MagicalFlight({ blobId, mode, design, onEnd }: { blobId?: string; mode: 'once' | 'timed' | 'loop'; design?: JourneySettings['flight']; onEnd: () => void }) {
+export function MagicalFlight({ blobId, mode, design, economy = false, onEnd }: { blobId?: string; mode: 'once' | 'timed' | 'loop'; design?: JourneySettings['flight']; economy?: boolean; onEnd: () => void }) {
   const { url } = useBlobUrl(blobId);
   const el = useRef<HTMLDivElement | null>(null);
   const cv = useRef<HTMLCanvasElement | null>(null);
@@ -63,63 +63,86 @@ export function MagicalFlight({ blobId, mode, design, onEnd }: { blobId?: string
     if (!node || !c) return;
     const ctx = c.getContext('2d');
     if (!ctx) return;
-    const dpr = Math.min(2, devicePixelRatio || 1);
-    let W = innerWidth, H = innerHeight;
-    const fit = () => { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
+    const sprite = document.createElement('canvas');
+    sprite.width = sprite.height = 24;
+    const stamp = sprite.getContext('2d')!;
+    const gradient = stamp.createRadialGradient(12, 12, 0, 12, 12, 12);
+    gradient.addColorStop(0, '#fff8e0');
+    gradient.addColorStop(.4, '#f0d28a');
+    gradient.addColorStop(1, '#d5b47700');
+    stamp.fillStyle = gradient;
+    stamp.fillRect(0, 0, 24, 24);
+
+    let dpr = Math.min(economy ? 1 : 2, devicePixelRatio || 1);
+    let W = 0, H = 0, width = 0, height = 0;
+    const fit = () => {
+      W = innerWidth; H = innerHeight;
+      c.width = W * dpr; c.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      width = Math.min(300, Math.max(170, W * .5)) * (design?.size ?? 1);
+      height = width / aspect;
+      node.style.width = `${width}px`;
+      node.style.height = `${height}px`;
+    };
     fit();
     addEventListener('resize', fit);
+
     const duration = mode === 'once' ? 13000 : 26000;
     const speed = design?.speed ?? 1;
     const amount = design?.range ?? 1;
-    let elapsed = 0;
-    let previousFrame = performance.now();
+    let elapsed = 0, previousFrame = performance.now(), lastPaint = previousFrame;
     let prev = flightAt(0, mode === 'loop');
-    let face = 1;
-    type Dust = { x: number; y: number; vx: number; vy: number; life: number; r: number };
-    const dust: Dust[] = [];
-    let raf = 0;
+    let face = 1, raf = 0, cursor = 0, carry = 0, slowFrames = 0;
+    const dust = Array.from({ length: economy ? 64 : 120 }, () => ({ x: 0, y: 0, vx: 0, vy: 0, life: 0, r: 0 }));
+
     const frame = (now: number) => {
-      const dt = Math.min(40, now - previousFrame);
+      const delta = now - previousFrame;
       previousFrame = now;
       if (document.hidden) return;
-      elapsed += dt;
-      let s = elapsed * speed / duration;
-      if ((mode === 'once' && s >= 1) || (mode === 'timed' && elapsed >= duration)) { onEnd(); return; }
-      s = s % 1;
-      const raw = flightAt(s, mode !== 'once');
-      const p: Pt = [raw[0], 0.42 + (raw[1] - 0.42) * amount, raw[2]];
-      const baseW = Math.min(300, Math.max(170, W * 0.5));
-      const scale = 0.5 + p[2] * 0.6; // near/far
-      const w = baseW * scale * (design?.size ?? 1), h = w / aspect;
-      const x = p[0] * W, y = p[1] * H;
-      const vx = x - prev[0] * W, vy = y - prev[1] * H;
-      if (Math.abs(vx) > 0.4) face = vx >= 0 ? 1 : -1; // turn naturally with the direction of travel (hysteresis)
-      const tilt = Math.max(-16, Math.min(16, (Math.atan2(vy, Math.abs(vx) + 0.001) * 180) / Math.PI));
-      node.style.transform = `translate3d(${x - w / 2}px, ${y - h / 2}px, 0) rotate(${tilt * face}deg) scaleX(${face})`;
-      node.style.width = `${w}px`;
-      node.style.height = `${h}px`;
-      node.style.zIndex = p[2] > 0.7 ? '2602' : '2600';
-      node.style.filter = `drop-shadow(0 ${4 + p[2] * 8}px ${6 + p[2] * 10}px rgba(0,0,0,${0.25 + p[2] * 0.2})) brightness(${0.85 + p[2] * 0.15})`;
+      elapsed += delta;
+      const progress = elapsed * speed / duration;
+      if ((mode === 'once' && progress >= 1) || (mode === 'timed' && elapsed >= duration)) { onEnd(); return; }
+
+      // Use a lower canvas resolution if this journey repeatedly misses its frame budget.
+      slowFrames = delta > 23 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+      if (slowFrames >= 24 && dpr > 1) { dpr = 1; fit(); }
+      const paintDelta = now - lastPaint;
+      if (economy && paintDelta < 30) { raf = requestAnimationFrame(frame); return; }
+      const step = Math.min(3, paintDelta / (1000 / 60));
+      lastPaint = now;
+      const p = flightAt(progress % 1, mode !== 'once');
+      const y = (.42 + (p[1] - .42) * amount) * H, x = p[0] * W;
+      const scale = .5 + p[2] * .6;
+      const vx = (p[0] - prev[0]) * W, vy = (p[1] - prev[1]) * H;
+      if (Math.abs(vx) > .4) face = vx >= 0 ? 1 : -1;
+      const tilt = Math.max(-16, Math.min(16, Math.atan2(vy, Math.abs(vx) + .001) * 180 / Math.PI));
+      node.style.transform = `translate3d(${x - width / 2}px, ${y - height / 2}px, 0) rotate(${tilt * face}deg) scaleX(${face}) scale(${scale})`;
       prev = p;
-      // star dust from behind the sleigh
-      const tailX = x - face * w * 0.42, tailY = y + h * 0.12;
-      for (let k = 0; k < 2; k++) dust.push({ x: tailX + (Math.random() - 0.5) * 10, y: tailY + (Math.random() - 0.5) * h * 0.35, vx: -face * (0.3 + Math.random() * 0.8), vy: 0.15 + Math.random() * 0.5, life: 1, r: (1.5 + Math.random() * 2.8) * scale });
+
+      carry += step * (economy ? 1 : 2);
+      const count = Math.floor(carry);
+      carry -= count;
+      const w = width * scale, h = height * scale;
+      for (let i = 0; i < count; i++) {
+        const particle = dust[cursor];
+        cursor = (cursor + 1) % dust.length;
+        particle.x = x - face * w * .42 + (Math.random() - .5) * 10;
+        particle.y = y + h * (.12 + (Math.random() - .5) * .35);
+        particle.vx = -face * (.3 + Math.random() * .8);
+        particle.vy = .15 + Math.random() * .5;
+        particle.life = 1;
+        particle.r = (1.5 + Math.random() * 2.8) * scale * 2.2;
+      }
+
       ctx.clearRect(0, 0, W, H);
-      for (let i = dust.length - 1; i >= 0; i--) {
-        const d = dust[i];
-        d.life -= 0.018;
-        if (d.life <= 0) { dust.splice(i, 1); continue; }
-        d.x += d.vx;
-        d.y += d.vy;
-        ctx.globalAlpha = d.life * 0.9;
-        const g = ctx.createRadialGradient(d.x, d.y, 0, d.x, d.y, d.r * 2.2);
-        g.addColorStop(0, '#fff8e0');
-        g.addColorStop(0.4, '#f0d28a');
-        g.addColorStop(1, 'rgba(213,180,119,0)');
-        ctx.fillStyle = g;
-        ctx.beginPath();
-        ctx.arc(d.x, d.y, d.r * 2.2, 0, Math.PI * 2);
-        ctx.fill();
+      for (const particle of dust) {
+        if (particle.life <= 0) continue;
+        particle.life = Math.max(0, particle.life - .018 * step);
+        particle.x += particle.vx * step;
+        particle.y += particle.vy * step;
+        ctx.globalAlpha = particle.life * .9;
+        const r = particle.r;
+        ctx.drawImage(sprite, particle.x - r, particle.y - r, r * 2, r * 2);
       }
       ctx.globalAlpha = 1;
       raf = requestAnimationFrame(frame);
@@ -127,7 +150,7 @@ export function MagicalFlight({ blobId, mode, design, onEnd }: { blobId?: string
     const visibility = () => {
       cancelAnimationFrame(raf);
       if (!document.hidden) {
-        previousFrame = performance.now();
+        previousFrame = lastPaint = performance.now();
         raf = requestAnimationFrame(frame);
       }
     };
@@ -138,7 +161,7 @@ export function MagicalFlight({ blobId, mode, design, onEnd }: { blobId?: string
       removeEventListener('resize', fit);
       document.removeEventListener('visibilitychange', visibility);
     };
-  }, [url, mode, aspect, design?.speed, design?.range, design?.size]);
+  }, [url, mode, aspect, design?.speed, design?.range, design?.size, economy]);
 
   if (!url) return null;
   return createPortal(

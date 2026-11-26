@@ -8,3 +8,9 @@ Nhánh `develop/v1.4.0`, điểm nối `4079f2e`. Đã kiểm tra toàn bộ dif
 - Dev.2, Chromium cô lập 390 × 844 @2, 3,5 giây mỗi chế độ, không quay phim. Baseline 16,70/16,70 ms, seasonal 16,70/16,70 ms, flight 16,70/16,70 ms, kết hợp 16,70/16,80 ms (median/p95). Đây là mẫu Linux, khác điều kiện ghi hình/chạy đồng thời của dev.2 trước đó.
 
 - Typecheck, build và các unit test V1.4 đạt trước khi commit giai đoạn 1.
+
+## Giai đoạn 2 — Canvas thiết kế, cây và hoạt ảnh
+
+- Canvas lớn, chọn/chạm và kéo trực tiếp, tay nắm hai trục, khóa tỷ lệ, lịch sử hoàn tác/làm lại và thông số trong Nâng cao. Cây ở vị trí cấu hình giữ tỷ lệ artwork mặc định, giữ dạng trang trí xuyên suốt trang và không nhận sự kiện trỏ.
+- Cánh hoa và lá có quỹ đạo xoay, hướng gió và kích thước khác nhau. Hoa phượng có chuyển động từ nụ sang nở. Magical Flight dùng transform cho kích thước/vị trí, sprite bụi sao dùng lại và bộ đệm hạt cố định. Phân giải canvas giảm khi liên tục trễ khung hình. Chế độ tiết kiệm giảm tần suất vẽ và giữ tiến độ thời gian.
+- Node.js 22 typecheck và build đạt. Đo riêng bản tối ưu lần đầu: baseline 16,70/16,70, seasonal 16,70/16,70, flight 16,70/16,80, kết hợp 16,70/16,70 ms và 59,1 FPS (median/p95). Cần đo lặp lại trên bản bàn giao cuối.

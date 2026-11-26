@@ -65,7 +65,7 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
     if (d) bg = { blobId: s.rotateBackgrounds[(d.index - 1) % s.rotateBackgrounds.length], posX: 50, posY: 50, zoom: 1, darken: 0.4, blur: 0, ...(s.backgrounds.home ? { posX: s.backgrounds.home.posX, posY: s.backgrounds.home.posY, darken: s.backgrounds.home.darken, blur: s.backgrounds.home.blur } : {}) };
   }
   const primary = TABS.some((x) => x.key === tab);
-  const treeLayer = s.treeArt?.placement === 'journey' && <div className={`tree-stage tree-layer-${s.treeArt.layer ?? 'back'}`} style={{ width: `${86 * (s.treeArt.scale ?? 1)}vw` }} aria-hidden="true"><JourneyTree journey={data.journey} animate={!reduced && s.animations === 'full'} lights={s.decorations} /></div>;
+  const treeLayer = s.treeArt?.placement === 'journey' && <div className={`tree-stage tree-stage-fit tree-layer-${s.treeArt.layer ?? 'back'}`} style={{ width: `${86 * (s.treeArt.scale ?? 1)}vw` }} aria-hidden="true"><JourneyTree journey={data.journey} animate={!reduced && s.animations === 'full'} lights={s.decorations} /></div>;
   return (
     <Ctx.Provider value={data}>
       <DesignEditMode.Provider value={editing && data.journey.shareMode !== 'view'}>

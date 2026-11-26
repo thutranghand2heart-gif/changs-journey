@@ -43,7 +43,15 @@ export function SeasonalSky({ settings, economy, tab = '', preview = false }: { 
       return (
       <div key={effect} className={`seasonal-particles seasonal-${effect}`} data-effect={effect} style={{ opacity }}>
         {Array.from({ length: Math.ceil(18 * density) }, (_, index) => (
-          <span key={index} style={{ left: `${(index * 37) % 100}%`, '--petal-size': `${(8 + index % 10) * size}px`, '--petal-duration': `${(9 + index % 7) / speed}s`, '--petal-delay': `-${index * 1.31}s`, '--petal-wind': `${(wind * 20 + (index % 5 - 2) * 4)}vw` }} />
+          <span key={index} style={{
+            left: `${(index * 37) % 100}%`,
+            '--petal-size': `${(7 + index % 13) * size}px`,
+            '--petal-duration': `${(9 + index % 8) / speed}s`,
+            '--petal-delay': `-${index * 1.31}s`,
+            '--petal-wind': `${wind * 24 + (index % 5 - 2) * 8}vw`,
+            '--petal-angle': `${((index * 113) % 360) - 180}deg`,
+            '--petal-opacity': .38 + .11 * (index % 5),
+          }} />
         ))}
         {effect === 'flamboyant' && <div className="flamboyant-canopy">
           {Array.from({ length: economy ? 6 : 12 }, (_, index) => <i key={index} style={{ top: `${(index * 29) % 63}%`, left: `${(index * 31) % 90}%`, animationDelay: `-${index * 0.51}s` }}><b /><b /><b /><b /><b /></i>)}
