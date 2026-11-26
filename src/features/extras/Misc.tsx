@@ -10,7 +10,7 @@ import { t } from '../../lib/i18n';
 import { useCt } from '../../ui/contentTx';
 import { JourneyTree } from "../../art/TreeArt";
 import { ArtIcon } from '../../ui/art';
-import { LuBookHeart, LuImages, LuBookOpen, LuFrame, LuGift, LuPenLine, LuMail, LuHourglass, LuSparkles, LuDownload, LuUtensils, LuReceipt, LuPlane, LuTrainFront, LuCloudSun, LuListChecks, LuLanguages, LuPhone, LuGlobe, LuSearch, LuSnowflake, LuPalette, LuImage, LuLock, LuArchive, LuWifiOff, LuCalendarDays, LuMapPin, LuHeart, LuFileText } from 'react-icons/lu';
+import { LuMusic, LuBookHeart, LuImages, LuBookOpen, LuFrame, LuGift, LuPenLine, LuMail, LuHourglass, LuSparkles, LuDownload, LuUtensils, LuReceipt, LuPlane, LuTrainFront, LuCloudSun, LuListChecks, LuLanguages, LuPhone, LuGlobe, LuSearch, LuSnowflake, LuPalette, LuImage, LuLock, LuArchive, LuWifiOff, LuCalendarDays, LuMapPin, LuHeart, LuFileText } from 'react-icons/lu';
 
 type Feat = [label: string, path: string, art: string | null, Icon: any];
 export function FeatureLibrary() {
@@ -29,7 +29,7 @@ export function FeatureLibrary() {
       [t('Checklist'), `${b}/checklist`, null, LuListChecks], [t('Trợ lý ngôn ngữ'), `${b}/language`, null, LuLanguages], [t('Khẩn cấp'), `${b}/emergency`, null, LuPhone],
       [t('Dịch nội dung bạn nhập'), `/translate?j=${j.id}`, null, LuGlobe], [t('Tìm kiếm'), `${b}/search`, null, LuSearch],
     ]],
-    [t('Phép màu Giáng sinh'), [[t('Advent · Quả cầu tuyết · Chuyến bay của Chang'), `${b}/magic`, 'advent', LuSnowflake], [t('Giao diện & ảnh nền'), `${b}/appearance`, null, LuPalette], [t('Artwork'), '/artwork', null, LuImage]]],
+    [t('Phép màu Giáng sinh'), [[t('Advent · Quả cầu tuyết · Chuyến bay của Chang'), `${b}/magic`, 'advent', LuSnowflake], [t('Giao diện & ảnh nền'), `${b}/appearance`, null, LuPalette], [t('Artwork'), '/artwork', null, LuImage], [t('Xưởng âm nhạc'), `${b}/music`, null, LuMusic]]],
     [t('Riêng tư & bảo vệ'), [[t('Két riêng tư'), '/vault', 'vault', LuLock], [t('Sao lưu & khôi phục'), '/backup', 'backup', LuArchive], [t('Sẵn sàng offline'), `/offline?j=${j.id}`, null, LuWifiOff]]],
   ];
   return (

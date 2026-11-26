@@ -45,6 +45,19 @@ export interface TreeDesign {
 
 export type SeasonalEffect = 'snow' | 'stars' | 'dust' | 'sakura' | 'flamboyant' | 'leaves';
 
+export interface MusicTrack { blobId: ID; label: string }
+export interface MusicPlaylist { id: ID; name: string; tracks: MusicTrack[] }
+export interface MusicDesign {
+  playlists: MusicPlaylist[];
+  selected?: ID;
+  byTheme?: Partial<Record<ThemeId, ID>>;
+  volume?: number;
+  repeat?: 'off' | 'track' | 'playlist';
+  shuffle?: boolean;
+  fade?: boolean;
+  lastBlobId?: ID;
+}
+
 export interface JourneySettings {
   theme: ThemeId;
   customColors?: { bg: string; accent: string; card: string; text: string };
@@ -60,6 +73,7 @@ export interface JourneySettings {
   treeArt?: TreeDesign;
   stickerScale?: number;
   stickerOpacity?: number;
+  music?: MusicDesign;
   seasonal?: {
     hemisphere?: 'north' | 'south';
     layers?: Partial<Record<SeasonalEffect, boolean>>;

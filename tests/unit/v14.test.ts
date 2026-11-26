@@ -18,3 +18,14 @@ test('explicit effects override seasonal defaults independently', () => {
   assert.equal(activeEffects('summer-blossom', overrides).flamboyant, true);
   assert.equal(activeEffects('celestial-night', overrides).snow, false);
 });
+
+import { audioMime, nextTrack } from '../../src/lib/music';
+
+test('playlist navigation wraps only when requested and shuffle avoids the current track', () => {
+  const tracks = ['a', 'b', 'c'].map(blobId => ({ blobId, label: blobId }));
+  assert.equal(nextTrack(tracks, 2, 1, false), undefined);
+  assert.equal(nextTrack(tracks, 2, 1, true), 0);
+  assert.equal(nextTrack(tracks, 0, -1, true), 2);
+  assert.equal(nextTrack(tracks, 1, 1, false, .99), 0);
+  assert.equal(audioMime({ name: 'Bell.M4A', type: '' }), 'audio/mp4');
+});

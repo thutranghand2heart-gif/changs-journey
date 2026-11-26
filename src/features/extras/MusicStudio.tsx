@@ -1,0 +1,217 @@
+import { useEffect, useRef, useState } from 'react';
+import type { MusicDesign, MusicPlaylist, MusicTrack } from '../../db/schema';
+import { readBlob, saveFileAsBlob, updateJourneySettings } from '../../db/repo';
+import { audioMime, nextTrack } from '../../lib/music';
+import { t } from '../../lib/i18n';
+import { uid } from '../../lib/util';
+import { stopAmbience } from '../../art/audio';
+import { Field, PageHeader, pickFiles, useToast } from '../../ui/core';
+import { useJourney } from '../journey/JourneyShell';
+
+type Playback = { journey: string; list: string; track: string; playing: boolean };
+let audio: HTMLAudioElement | undefined;
+let objectUrl: string | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
+let ramp: ReturnType<typeof setInterval> | undefined;
+let state: Playback | undefined;
+let generation = 0;
+const listeners = new Set<() => void>();
+const emit = () => {
+  if (state && audio) state = { ...state, playing: !audio.paused };
+  listeners.forEach(listener => listener());
+};
+
+function player() {
+  if (!audio) {
+    audio = new Audio();
+    audio.addEventListener('play', emit);
+    audio.addEventListener('pause', emit);
+  }
+  return audio;
+}
+
+function fadeTo(volume: number, ended?: () => void) {
+  clearInterval(ramp);
+  const element = player();
+  const from = element.volume;
+  let step = 0;
+  ramp = setInterval(() => {
+    step += 1;
+    element.volume = from + (volume - from) * step / 12;
+    if (step === 12) {
+      clearInterval(ramp);
+      ended?.();
+    }
+  }, 50);
+}
+
+async function playTrack(journey: string, list: MusicPlaylist, index: number, settings: MusicDesign, onTrack: (track: MusicTrack) => void) {
+  const track = list.tracks[index];
+  if (!track) return;
+  const request = ++generation;
+  const element = player();
+  const data = await readBlob(track.blobId);
+  if (request !== generation) return;
+  if (!data || !data.blob.size) throw new Error(t('Không đọc được tệp âm thanh.'));
+  clearInterval(ramp);
+  stopAmbience();
+  const newUrl = URL.createObjectURL(data.blob);
+  element.src = newUrl;
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = newUrl;
+  element.loop = settings.repeat === 'track';
+  state = { journey, list: list.id, track: track.blobId, playing: false };
+  emit();
+  const volume = settings.volume ?? .7;
+  element.volume = settings.fade ? 0 : volume;
+  element.onended = () => {
+    emit();
+    const following = nextTrack(list.tracks, index, 1, settings.repeat === 'playlist', settings.shuffle ? Math.random() : undefined);
+    if (following !== undefined) void playTrack(journey, list, following, settings, onTrack).catch(() => undefined);
+  };
+  await element.play();
+  if (settings.fade) fadeTo(volume);
+  onTrack(track);
+}
+
+function pause(fade?: boolean) {
+  ++generation;
+  clearTimeout(timer);
+  clearInterval(ramp);
+  if (audio && fade && !audio.paused) fadeTo(0, () => audio?.pause());
+  else audio?.pause();
+}
+
+const EMPTY: MusicDesign = { playlists: [] };
+
+export function MusicStudio() {
+  const { journey } = useJourney();
+  const toast = useToast();
+  const settings = journey.settings.music ?? EMPTY;
+  const currentSettings = useRef(settings);
+  currentSettings.current = settings;
+  const list = settings.playlists.find(item => item.id === settings.selected)
+    ?? settings.playlists.find(item => item.id === settings.byTheme?.[journey.settings.theme])
+    ?? settings.playlists[0];
+  const [name, setName] = useState('');
+  const [minutes, setMinutes] = useState(15);
+  const [playback, setPlayback] = useState(state);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const update = () => setPlayback(state);
+    listeners.add(update);
+    return () => { listeners.delete(update); };
+  }, []);
+  const save = (patch: Partial<MusicDesign>) => updateJourneySettings(journey.id, { music: { ...currentSettings.current, ...patch } });
+  const replace = (updated: MusicPlaylist) => save({ playlists: settings.playlists.map(item => item.id === updated.id ? updated : item) });
+  const playing = playback?.journey === journey.id && playback.list === list?.id && playback.playing;
+  const index = list?.tracks.findIndex(track => track.blobId === (playback?.list === list.id ? playback.track : settings.lastBlobId)) ?? -1;
+
+  const play = async (position: number) => {
+    if (!list) return;
+    try {
+      await playTrack(journey.id, list, position, settings, track => { void save({ lastBlobId: track.blobId }); });
+    } catch (error) {
+      toast((error as Error).name === 'NotAllowedError' ? t('Chạm Phát lần nữa để cho phép âm thanh.') : t('Không đọc được tệp âm thanh.'));
+    }
+  };
+
+  const toggle = () => {
+    if (playing) return pause(settings.fade);
+    if (state?.list === list?.id && audio?.src && !audio.ended) {
+      clearInterval(ramp);
+      const element = audio;
+      element.volume = settings.volume ?? .7;
+      void element.play().catch(() => toast(t('Chạm Phát lần nữa để cho phép âm thanh.')));
+      return;
+    }
+    void play(Math.max(index, 0));
+  };
+
+  const importTracks = async () => {
+    if (!list || busy) return;
+    const files = await pickFiles('audio/*,.mp3,.m4a,.aac,.wav', true);
+    if (!files.length) return;
+    setBusy(true);
+    try {
+      const tracks: MusicTrack[] = [];
+      for (const file of files) {
+        const mime = audioMime(file);
+        if (!mime.startsWith('audio/') || !player().canPlayType(mime) || file.size > 40 * 1024 ** 2) {
+          toast(t('Không hỗ trợ định dạng âm thanh hoặc tệp lớn hơn 40 MB.'));
+          continue;
+        }
+        const blob = await saveFileAsBlob(new Blob([file], { type: mime }), file.name, journey.id);
+        tracks.push({ blobId: blob.id, label: file.name });
+      }
+      if (tracks.length) await replace({ ...list, tracks: [...list.tracks, ...tracks] });
+    } catch (error) {
+      toast((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <div className="page">
+    <PageHeader title={t('Xưởng âm nhạc')} back={`/j/${journey.id}/features`} />
+    <div className="stack">
+      <form className="card stack-s" onSubmit={(event: Event) => {
+        event.preventDefault();
+        if (!name.trim()) return;
+        const added = { id: uid('playlist'), name: name.trim(), tracks: [] };
+        void save({ playlists: [...settings.playlists, added], selected: added.id });
+        setName('');
+      }}>
+        <Field label={t('Tên danh sách phát')}><input value={name} maxLength={80} onChange={(event: any) => setName(event.target.value)} /></Field>
+        <button className="btn">{t('Tạo danh sách phát')}</button>
+      </form>
+      {list && <section className="card stack-s">
+        <Field label={t('Danh sách phát')}><select value={settings.selected ?? ''} onChange={(event: any) => void save({ selected: event.target.value || undefined })}>
+          <option value="">{t('Theo chủ đề')}</option>
+          {settings.playlists.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+        </select></Field>
+        <button className="btn small" onClick={() => save({ selected: undefined, byTheme: { ...settings.byTheme, [journey.settings.theme]: list.id } })}>{t('Dùng danh sách này cho chủ đề hiện tại')}</button>
+        <button className="btn small" disabled={busy} onClick={importTracks}>{t('Nhập tệp nhạc')}</button>
+        {list.tracks.map((track, i) => <div key={track.blobId} className="stack-s">
+          <Field label={t('Tên hiển thị')}><input key={track.label} defaultValue={track.label} maxLength={160} onBlur={(event: any) => {
+            const label = event.target.value.trim();
+            if (label && label !== track.label) void replace({ ...list, tracks: list.tracks.map(item => item === track ? { ...item, label } : item) });
+          }} /></Field>
+          <div className="row wrap gap-s">
+            <button className="btn small" onClick={() => play(i)}>{t('Phát')}</button>
+            <button className="btn small" aria-label={t('Di chuyển lên')} disabled={busy || i === 0} onClick={() => {
+              const tracks = [...list.tracks];
+              [tracks[i - 1], tracks[i]] = [tracks[i], tracks[i - 1]];
+              void replace({ ...list, tracks });
+            }}>↑</button>
+            <button className="btn small ghost" disabled={busy} onClick={() => {
+              if (playback?.track === track.blobId) pause();
+              void replace({ ...list, tracks: list.tracks.filter(item => item !== track) });
+            }}>{t('delete')}</button>
+          </div>
+        </div>)}
+        <div className="row wrap gap-s">
+          <button className="btn small" disabled={!list.tracks.length} onClick={() => play(nextTrack(list.tracks, Math.max(index, 0), -1, true) ?? 0)}>{t('Bài trước')}</button>
+          <button className="btn primary" disabled={!list.tracks.length} onClick={toggle}>{playing ? t('Tạm dừng') : t('Phát')}</button>
+          <button className="btn small" disabled={!list.tracks.length} onClick={() => play(nextTrack(list.tracks, index, 1, true) ?? 0)}>{t('Bài tiếp theo')}</button>
+        </div>
+        <Field label={t('Âm lượng')}><input type="range" min="0" max="1" step=".05" value={settings.volume ?? .7} onChange={(event: any) => {
+          const volume = Number(event.target.value);
+          if (audio) audio.volume = volume;
+          void save({ volume });
+        }} /></Field>
+        <Field label={t('Lặp')}><select value={settings.repeat ?? 'off'} onChange={(event: any) => {
+          if (audio) audio.loop = event.target.value === 'track';
+          void save({ repeat: event.target.value });
+        }}><option value="off">{t('Tắt')}</option><option value="track">{t('Lặp một bài')}</option><option value="playlist">{t('Lặp danh sách phát')}</option></select></Field>
+        <label><input type="checkbox" checked={!!settings.shuffle} onChange={(event: any) => save({ shuffle: event.target.checked })} /> {t('Phát ngẫu nhiên')}</label>
+        <label><input type="checkbox" checked={!!settings.fade} onChange={(event: any) => save({ fade: event.target.checked })} /> {t('Tăng giảm âm lượng từ từ')}</label>
+        <Field label={t('Tắt nhạc sau (phút)')}><input type="number" min="1" max="180" value={minutes} onChange={(event: any) => setMinutes(Number(event.target.value))} /></Field>
+        <div className="row wrap gap-s">
+          <button disabled={minutes < 1 || minutes > 180} className="btn small" onClick={() => { clearTimeout(timer); timer = setTimeout(() => pause(settings.fade), minutes * 60_000); toast(t('Đã hẹn giờ tắt nhạc.')); }}>{t('Hẹn giờ')}</button>
+          <button className="btn small ghost" onClick={() => clearTimeout(timer)}>{t('Hủy hẹn giờ')}</button>
+        </div>
+      </section>}
+    </div>
+  </div>;
+}

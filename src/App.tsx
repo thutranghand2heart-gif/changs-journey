@@ -35,6 +35,7 @@ import { MemoryEditorPage } from './features/memories/MemoryEditor';
 import { Capsules, EndingPage, ExportPage, PostcardStudio } from './features/memories/Extras';
 import { FoodPassport } from './features/extras/Food';
 import { ChecklistPage, EmergencyPage, LanguagePage, TransportPage, WeatherPage } from './features/extras/Travel';
+import { MusicStudio } from './features/extras/MusicStudio';
 import { MagicPage } from './features/extras/Magic';
 import { AppearancePage, FeatureLibrary, SearchPage } from './features/extras/Misc';
 import { BackgroundEditor } from './features/journey/Background';
@@ -170,6 +171,8 @@ function JourneyRoute({ c, d, e }: { c?: string; d?: string; e?: string }) {
       return <ChecklistPage />;
     case 'emergency':
       return <EmergencyPage />;
+    case 'music':
+      return <MusicStudio />;
     case 'magic':
       return <MagicPage />;
     case 'features':
