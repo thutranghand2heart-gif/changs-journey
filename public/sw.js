@@ -25,6 +25,7 @@ self.addEventListener('fetch', (e) => {
   const shellUrls = new Set(SHELL.map((path) => new URL(path, scope).href));
   const lookup = new URL(url);
   lookup.search = '';
+  lookup.hash = '';
   if (!shellUrls.has(lookup.href)) return;
   const cacheKey = req.mode === 'navigate' && (lookup.href === scope.href || lookup.pathname.endsWith('/index.html'))
     ? new URL('./index.html', scope).href : lookup.href;

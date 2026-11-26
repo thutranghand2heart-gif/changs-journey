@@ -32,7 +32,7 @@ function decodeEscapes(t) {
 const SELF = new Set(['scripts/check-repo.mjs', 'privacy-fingerprints.json']);
 const allowedBinary = [/^public\/icons\//, /^tests\/fixtures\/ticket\.(png|pdf|svg)$/, /^dist\/icons\//]; // generated artwork + synthetic test ticket
 const allowedImportFile = /^tests\/fixtures\/demo-[\w-]+\.changjourney\.json$/; // fictional demo journey
-const binary = /\.(png|jpe?g|heic|heif|webp|gif|pdf|mov|mp4|mp3|m4a|aac|wav|ogg|flac|zip|changbackup|changshare|sqlite|db)$/i;
+const binary = /\.(png|jpe?g|heic|heif|webp|gif|pdf|mov|mp4|mp3|m4a|aac|wav|ogg|flac|zip|changbackup|changshare|changpreset|sqlite|db)$/i;
 const secretPatterns = [
   [/ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}/, 'GitHub token'],
   [/AKIA[0-9A-Z]{16}/, 'AWS key'],

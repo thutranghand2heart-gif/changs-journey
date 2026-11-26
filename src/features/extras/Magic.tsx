@@ -1,7 +1,7 @@
 import { cityName } from '../../lib/cityNames';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MagicalFlight } from './MagicalFlight';
-import { PageHeader, go, useToast, useBlobUrl } from '../../ui/core';
+import { Field, PageHeader, go, useToast, useBlobUrl } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 import { useApp } from '../../ui/app-context';
 import { Snow, SkyControls } from '../../art/Snow';
@@ -23,14 +23,23 @@ const DEFAULT_ADVENT = [
 
 export function MagicPage() {
   const { journey: j } = useJourney();
-  const { reduced } = useApp();
+  const { reduced: systemReduced } = useApp();
+  const reduced = systemReduced || j.settings.animations !== 'full';
+  const design = j.settings.flight;
   const [door, setDoor] = useState<number | null>(null);
   const [opened, setOpened] = useState<number[]>(() => { try { return JSON.parse(localStorage.getItem(`advent-${j.id}`) ?? '[]'); } catch { return []; } });
-  const [flight, setFlight] = useState<null | 'once' | 'loop'>(null);
+  const [flight, setFlight] = useState<null | 'once' | 'timed' | 'loop'>(null);
   const [opening, setOpening] = useState<number | null>(null);
   const toast = useToast();
   const stickerId = j.settings.countdownStickerBlobId;
   const { url: stickerUrl } = useBlobUrl(stickerId);
+  useEffect(() => {
+    if (!design?.surprise || !stickerUrl || reduced || flight) return;
+    const timer = setTimeout(() => {
+      if (!document.hidden) setFlight('once');
+    }, 45_000 + Math.random() * 90_000);
+    return () => clearTimeout(timer);
+  }, [design?.surprise, stickerUrl, reduced, flight]);
   const globeUrl = useArtUrl('globe', 'thumb');
   const [shake, setShake] = useState(0);
   const today = todayIn(j.timeZone);
@@ -127,6 +136,7 @@ export function MagicPage() {
             <div className="row gap-s wrap">
               <button className="btn primary" data-testid="flight-once" onClick={() => setFlight('once')} disabled={reduced || !!flight}>{t('Bay một vòng')}</button>
               <button className="btn" data-testid="flight-loop" onClick={() => setFlight('loop')} disabled={reduced || flight === 'loop'}>{t('Bay liên tục')}</button>
+              <button className="btn" onClick={() => setFlight('timed')} disabled={reduced || flight === 'timed'}>{t('Bay trong 26 giây')}</button>
               {flight && <button className="btn ghost" onClick={() => setFlight(null)}>{t('Dừng bay')}</button>}
             </div>
           </>
@@ -136,6 +146,12 @@ export function MagicPage() {
             <button className="btn" onClick={() => go(`/j/${j.id}/appearance`)}>{t('Thêm sticker xe tuần lộc')}</button>
           </>
         )}
+        {stickerUrl && <>
+          {([
+            ['speed', t('Tốc độ')], ['size', t('Kích thước')], ['range', t('Phạm vi bay')],
+          ] as const).map(([key, label]) => <Field key={key} label={label}><input type="range" min=".5" max="1.8" step=".05" value={design?.[key] ?? 1} onChange={(event: any) => updateJourneySettings(j.id, { flight: { ...design, [key]: Number(event.target.value) } })} /></Field>)}
+          <label><input type="checkbox" checked={!!design?.surprise} onChange={(event: any) => updateJourneySettings(j.id, { flight: { ...design, surprise: event.target.checked } })} /> {t('Bay bất ngờ trên trang Phép màu')}</label>
+        </>}
         {reduced && <p className="muted xsmall">{t('Đã tắt vì đang giảm chuyển động.')}</p>}
       </section>
 
@@ -146,7 +162,7 @@ export function MagicPage() {
         <button className="link-btn" onClick={() => go(`/j/${j.id}/appearance`)}>{t('Thêm tùy chọn giao diện →')}</button>
       </section>
 
-      {flight && !reduced && <MagicalFlight blobId={stickerId} mode={flight} onEnd={() => setFlight(null)} />}
+      {flight && !reduced && <MagicalFlight blobId={stickerId} mode={flight} design={design} onEnd={() => setFlight(null)} />}
       {shake > 0 && !reduced && <div className="magic-snow"><Snow key={shake} density={0.6} burst={40} /></div>}
     </div>
   );

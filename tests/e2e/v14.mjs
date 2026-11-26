@@ -1,0 +1,200 @@
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { chromium, webkit } from 'playwright';
+
+const origin = process.env.BASE ?? 'http://localhost:4173/';
+const scratch = mkdtempSync(join(tmpdir(), 'changs-v14-test-'));
+const browser = process.env.TEST_BROWSER === 'webkit'
+  ? await webkit.launch()
+  : await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const errors = [];
+const context = () => browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN' });
+const pageFor = async ctx => {
+  const page = await ctx.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  return page;
+};
+
+const choose = async (page, trigger, file) => {
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), trigger.click()]);
+  await chooser.setFiles(file);
+};
+async function importDemo(page) {
+  await page.getByRole('button', { name: /Nhập hành trình từ tệp/ }).first().click();
+  await choose(page, page.getByRole('button', { name: 'Chọn tệp' }), 'tests/fixtures/demo-journey.changjourney.json');
+  await page.getByRole('button', { name: 'Nhập vào máy' }).click();
+  await page.locator('.jhome').waitFor();
+  const skip = page.getByRole('button', { name: 'Bỏ qua' });
+  if (await skip.isVisible()) await skip.click();
+}
+const route = (page, host, hash) => page.goto(new URL('#' + hash, host).href);
+const dbRows = (page, store) => page.evaluate(name => new Promise((resolve, reject) => {
+  const open = indexedDB.open('chang-journeys');
+  open.onsuccess = () => {
+    const db = open.result;
+    const get = db.transaction(name).objectStore(name).getAll();
+    get.onsuccess = () => { resolve(get.result); db.close(); };
+    get.onerror = () => reject(get.error);
+  };
+  open.onerror = () => reject(open.error);
+}), store);
+
+function testAudio() {
+  const buffer = Buffer.alloc(44 + 8000 * 8 * 2);
+  buffer.write('RIFF', 0);
+  buffer.writeUInt32LE(buffer.length - 8, 4);
+  buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16);
+  buffer.writeUInt16LE(1, 20);
+  buffer.writeUInt16LE(1, 22);
+  buffer.writeUInt32LE(8000, 24);
+  buffer.writeUInt32LE(16000, 28);
+  buffer.writeUInt16LE(2, 32);
+  buffer.writeUInt16LE(16, 34);
+  buffer.write('data', 36);
+  buffer.writeUInt32LE(buffer.length - 44, 40);
+  return { name: 'synthetic-silence.wav', mimeType: 'audio/wav', buffer };
+}
+
+try {
+  const sender = await context();
+  const p = await pageFor(sender);
+  await p.goto(origin);
+  await importDemo(p);
+  const tripPath = '/j/demo-journey';
+  await route(p, origin, tripPath + '/appearance');
+  await p.getByRole('button', { name: '🌺 Summer Blossom', exact: true }).click();
+  await p.locator('.seasonal-flamboyant .flamboyant-canopy i').first().waitFor();
+  await p.getByLabel('Sao băng', { exact: true }).click();
+  await p.locator('.seasonal-sky canvas').waitFor();
+  const tree = p.getByTestId('tree-placement');
+  await tree.getByRole('button', { name: 'Sửa', exact: true }).click();
+  await tree.getByLabel('Vị trí hiển thị').selectOption('journey');
+  const handle = tree.getByLabel('Kéo cây thông');
+  const rect = await handle.boundingBox();
+  assert.ok(rect);
+  await handle.scrollIntoViewIfNeeded();
+  const position = await handle.boundingBox();
+  assert.ok(position);
+  await p.mouse.move(position.x + rect.width / 2, position.y + position.height / 2);
+  await p.mouse.down();
+  await p.mouse.move(position.x + position.width / 2 + 30, position.y + position.height / 2 + 24, { steps: 6 });
+  await p.mouse.up();
+  await tree.getByLabel('Chiều rộng').focus();
+  await p.keyboard.press('ArrowRight');
+  await tree.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await tree.getByRole('button', { name: 'Sửa', exact: true }).waitFor();
+  let [journey] = await dbRows(p, 'journeys');
+  assert.ok(journey.settings.treeArt.dx > 0 && journey.settings.treeArt.dy > 0);
+  assert.ok(journey.settings.treeArt.scale > 1);
+  assert.equal(journey.settings.treeArt.placement, 'journey');
+
+  const sticker = p.getByTestId('sticker-settings');
+  await choose(p, sticker.getByTestId('sticker-import'), 'tests/fixtures/ticket.png');
+  await sticker.locator('img').waitFor();
+  await sticker.getByLabel('Độ trong suốt').focus();
+  await p.keyboard.press('ArrowLeft');
+  await route(p, origin, tripPath);
+  await p.locator('.sleigh-countdown img').waitFor();
+  assert.equal(await p.locator('.sleigh-countdown img').evaluate(img => img.style.opacity), '0.95');
+  console.log('✔ Tree pointer edits, sticker, and mixed seasonal effects');
+
+  await route(p, origin, tripPath + '/music');
+  await p.getByLabel('Tên danh sách phát').fill('Synthetic playlist');
+  await p.getByRole('button', { name: 'Tạo danh sách phát' }).click();
+  await choose(p, p.getByRole('button', { name: 'Nhập tệp nhạc' }), testAudio());
+  await p.getByRole('button', { name: 'Phát', exact: true }).last().click();
+  await p.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
+  await route(p, origin, tripPath + '/map');
+  await route(p, origin, tripPath + '/music');
+  await p.getByRole('button', { name: 'Tạm dừng', exact: true }).click();
+  console.log('✔ WAV import, playlist and playback across app navigation');
+
+  await route(p, origin, tripPath + '/share');
+  await p.getByLabel('Nhạc và danh sách phát').check();
+  await p.getByLabel('Hành trình', { exact: true }).check();
+  await p.getByRole('button', { name: 'Xem trước' }).click();
+  const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Xuất tệp .changshare' }).click()]);
+  const share = join(scratch, 'synthetic.changshare');
+  await download.saveAs(share);
+
+  const recipient = await context();
+  const q = await pageFor(recipient);
+  await route(q, origin, '/share-import');
+  await choose(q, q.getByRole('button', { name: 'Chọn tệp' }), share);
+  await q.getByRole('button', { name: 'Xem trước' }).click();
+  await q.getByRole('button', { name: 'Nhập thành bản sao' }).click();
+  await q.getByRole('heading', { name: 'Winter Lights Demo' }).waitFor();
+  const [copy] = await dbRows(q, 'journeys');
+  [journey] = await dbRows(p, 'journeys');
+  assert.notEqual(copy.id, journey.id);
+  assert.equal(copy.shareMode, 'view');
+  assert.deepEqual(copy.settings.treeArt, journey.settings.treeArt);
+  assert.deepEqual(copy.settings.seasonal, journey.settings.seasonal);
+  assert.equal(copy.settings.music.playlists[0].tracks[0].label, 'synthetic-silence.wav');
+  assert.notEqual(copy.settings.countdownStickerBlobId, journey.settings.countdownStickerBlobId);
+  assert.equal((await dbRows(q, 'docs')).length, 0);
+  assert.equal((await dbRows(q, 'expenses')).length, 0);
+  await q.evaluate(() => navigator.serviceWorker.ready.then(() => null));
+  await q.close();
+  await recipient.setOffline(true);
+  const reopened = await pageFor(recipient);
+  await route(reopened, origin, '/j/' + copy.id);
+  await reopened.getByRole('heading', { name: 'Winter Lights Demo' }).waitFor();
+  console.log('✔ Share imported in a separate context and reopened offline');
+
+  await route(p, origin, '/backup');
+  await p.getByLabel('Mã hóa toàn bộ tệp sao lưu (khuyên dùng)').click();
+  await p.getByRole('button', { name: 'Tạo bản sao lưu', exact: true }).click();
+  const [backupDownload] = await Promise.all([
+    p.waitForEvent('download'), p.getByRole('button', { name: /Lưu ra ngoài/ }).click(),
+  ]);
+  const backupFile = join(scratch, 'synthetic.changbackup');
+  await backupDownload.saveAs(backupFile);
+  await p.keyboard.press('Escape');
+  await choose(p, p.getByRole('button', { name: 'Chọn tệp sao lưu…' }), backupFile);
+  await p.getByRole('button', { name: 'Thành chuyến mới' }).click();
+  await p.getByText('Đã khôi phục “Winter Lights Demo” thành chuyến đi mới').waitFor();
+  const restored = (await dbRows(p, 'journeys')).find(item => item.id !== journey.id);
+  assert.ok(restored);
+  assert.equal(restored.settings.music.playlists[0].tracks[0].label, 'synthetic-silence.wav');
+  assert.notEqual(restored.settings.music.playlists[0].tracks[0].blobId, journey.settings.music.playlists[0].tracks[0].blobId);
+  assert.deepEqual(restored.settings.treeArt, journey.settings.treeArt);
+  console.log('✔ Backup preview and restore as a new trip with design and music');
+
+  if (process.env.OLD_DIST && process.env.SITE && process.env.UPG_BASE) {
+    const site = join(process.env.SITE, 'changs-journey');
+    const deploy = dir => {
+      rmSync(site, { recursive: true, force: true });
+      mkdirSync(site, { recursive: true });
+      cpSync(dir, site, { recursive: true });
+    };
+    deploy(process.env.OLD_DIST);
+    const updateContext = await context();
+    const before = await pageFor(updateContext);
+    await before.goto(process.env.UPG_BASE);
+    await importDemo(before);
+    const oldRows = await dbRows(before, 'journeys');
+    const oldActivities = await dbRows(before, 'activities');
+    await before.evaluate(() => navigator.serviceWorker.ready.then(() => null));
+    await before.waitForFunction(() => !!navigator.serviceWorker.controller);
+    deploy('dist');
+    await before.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+      await registration.update();
+      await changed;
+    });
+    await before.reload();
+    assert.match(await before.locator('html').getAttribute('data-app-version'), /^1\.4\.0/);
+    assert.deepEqual(await dbRows(before, 'journeys'), oldRows);
+    assert.deepEqual(await dbRows(before, 'activities'), oldActivities);
+    console.log('✔ V1.3 → V1.4 service worker upgrade preserved IndexedDB records');
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+  rmSync(scratch, { recursive: true, force: true });
+}

@@ -91,6 +91,7 @@ async function check(journeyId: string | null): Promise<Row[]> {
     const settings = journey.settings;
     const settingsIds = [
       settings.coverBlobId, settings.countdownStickerBlobId, settings.treeArt?.blobId,
+      ...[...Object.values(settings.components ?? {}), ...Object.values(settings.componentOverrides ?? {})].map(item => item.blobId),
       ...settings.rotateBackgrounds, ...Object.values(settings.backgrounds).map(item => item?.blobId),
       ...Object.values(settings.sharedArtwork ?? {}).flatMap(asset => Object.values(asset.files)),
       ...(settings.music?.playlists ?? []).flatMap(list => list.tracks.map(track => track.blobId)),

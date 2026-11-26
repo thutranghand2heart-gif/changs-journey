@@ -175,12 +175,12 @@ export function BackupPage() {
           {p.manifest.journeys.map((jr) => (
             <div key={jr.id} className="list-row">
               <label className="toggle-row grow"><input type="checkbox" checked={sel.includes(jr.id)} onChange={(e: any) => setSel(e.target.checked ? [...sel, jr.id] : sel.filter((x) => x !== jr.id))} /> <span><b>{jr.title}</b><span className="xsmall muted block">{jr.counts.activities ?? 0} {' '}{t('hoạt động ·')}{' '}{jr.counts.memories ?? 0} {' '}{t('kỷ niệm ·')}{' '}{jr.counts.docs ?? 0} {' '}{t('giấy tờ ·')}{' '}{jr.counts.blobs ?? 0} {' '}{t('tệp')}</span></span></label>
-              <button className="btn small" onClick={async () => { await restoreAsNew(p.data, jr.id); toast(t('Đã khôi phục “{0}” thành chuyến đi mới', jr.title)); }}>{t('Thành chuyến mới')}</button>
+              <button className="btn small" disabled={!p.integrityOk} onClick={async () => { await restoreAsNew(p.data, jr.id); toast(t('Đã khôi phục “{0}” thành chuyến đi mới', jr.title)); }}>{t('Thành chuyến mới')}</button>
             </div>
           ))}
           <div className="row gap wrap">
-            <button className="btn" disabled={!sel.length} onClick={async () => { await restoreSelective(p.data, sel); toast(t('Đã khôi phục các chuyến đã chọn (bản trùng được thêm dưới dạng bản sao)')); }}>{t('Khôi phục chọn lọc (')}{sel.length})</button>
-            <button className="btn danger ghost" onClick={() => setFullConfirm(true)}>{t('Khôi phục toàn bộ (thay thế)…')}</button>
+            <button className="btn" disabled={!p.integrityOk || !sel.length} onClick={async () => { await restoreSelective(p.data, sel); toast(t('Đã khôi phục các chuyến đã chọn (bản trùng được thêm dưới dạng bản sao)')); }}>{t('Khôi phục chọn lọc (')}{sel.length})</button>
+            <button className="btn danger ghost" disabled={!p.integrityOk} onClick={() => setFullConfirm(true)}>{t('Khôi phục toàn bộ (thay thế)…')}</button>
           </div>
           <p className="muted xsmall">{t('Khôi phục không bao giờ âm thầm ghi đè. Chỉ “toàn bộ” mới thay thế dữ liệu hiện có.')}</p>
         </section>

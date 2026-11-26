@@ -8,6 +8,7 @@ import type { WalletDoc } from '../../db/schema';
 import { go, useStore, useToast } from '../../ui/core';
 import { useApp } from '../../ui/app-context';
 import { useJourney } from './JourneyShell';
+import { DesignButton, DesignVisual, designStyle, useComponentDesign } from '../../ui/design';
 import { JourneyTree } from '../../art/TreeArt';
 import { useArtUrl } from '../../ui/art';
 import { JourneyCover } from '../../ui/Cover';
@@ -30,7 +31,7 @@ const seenOpening = new Set<string>();
 const NUM_VI = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
 const pagesTitle = (n: number) => (getLang() === 'vi' ? `${NUM_VI[n] ?? n} trang nhật ký` : t('{0} trang nhật ký', n));
 
-export function JourneyHome() {
+export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j, days, activities } = useJourney();
   const docs = useStore<WalletDoc>('docs', j.id);
   const { reduced, settings } = useApp();
@@ -43,7 +44,7 @@ export function JourneyHome() {
   const placement = s.treeArt?.placement;
   const inHero = placement === 'hero' || (!placement && !!treeArt);
   const showTree = isXmas || !!placement;
-  const [opening, setOpening] = useState(() => s.openingAnimation && !seenOpening.has(j.id) && !motionOff);
+  const [opening, setOpening] = useState(() => !viewOnly && s.openingAnimation && !seenOpening.has(j.id) && !motionOff);
   const [playing, setPlaying] = useState(isPlaying());
   useEffect(() => onAudio(setPlaying), []);
   useEffect(() => () => void (isPlaying() && stopAmbience()), []);
@@ -56,6 +57,8 @@ export function JourneyHome() {
 
   const today = smartToday(j, days, activities, docs, new Date(), ct);
   const hotel = hotelOf(j, docs);
+  const hotelDesign = useComponentDesign('hotel');
+  const libraryDesign = useComponentDesign('library');
   const base = `/j/${j.id}`;
   const tk = tokensFor(j);
 
@@ -86,9 +89,9 @@ export function JourneyHome() {
           <button className="icon-btn glass" aria-label={t('Về danh sách chuyến đi')} onClick={() => go('/')}><LuArrowLeft size={20} /></button>
           <div className="grow" />
           <LanguageButton glass />
-          <button className="icon-btn glass" aria-label={t('Tìm kiếm')} onClick={() => go(`${base}/search`)}><LuSearch size={20} /></button>
+          {!viewOnly && <button className="icon-btn glass" aria-label={t('Tìm kiếm')} onClick={() => go(`${base}/search`)}><LuSearch size={20} /></button>}
           <button className="icon-btn glass" aria-label={playing ? t('Tắt nhạc nền') : t('Bật nhạc nền')} onClick={toggleSound}>{playing ? <LuVolume2 size={20} /> : <LuVolumeX size={20} />}</button>
-          <button className="icon-btn glass" aria-label={t('Giao diện & ảnh nền')} onClick={() => go(`${base}/appearance`)}><LuPalette size={20} /></button>
+          {!viewOnly && <button className="icon-btn glass" aria-label={t('Giao diện & ảnh nền')} onClick={() => go(`${base}/appearance`)}><LuPalette size={20} /></button>}
         </div>
 
         <section className={`hero ${showTree && inHero ? 'hero-tree' : ''}`} style={showTree && inHero ? ({ '--tree-w': `${Math.round(52 * (s.treeArt?.scale ?? 1))}%` } as any) : undefined}>
@@ -116,7 +119,7 @@ export function JourneyHome() {
           />
         </section>
 
-        <TxNudge journeyId={j.id} />
+        {viewOnly ? <p className="xsmall muted">{t('Chỉ xem')}</p> : <TxNudge journeyId={j.id} />}
         <section className="glass-card today-card" aria-label={t('Hôm nay')}>
           {today.phase === 'after' && <p>{t('Chuyến đi đã khép lại. Những bước chân vẫn còn đây ✨')}</p>}
           {today.phase === 'during' && today.day && (
@@ -147,15 +150,15 @@ export function JourneyHome() {
           <p className="muted xsmall">{t('Nhắc nhở chỉ hiển thị khi bạn mở ứng dụng.')}</p>
         </section>
 
-        <section className="quick-row" aria-label={t('Truy cập nhanh')}>
-          <button className="quick glass-card" onClick={() => go(`${base}/wallet`)}><LuWallet size={22} /><span>{t('Giấy tờ')}</span></button>
-          <button className="quick glass-card" onClick={() => go(`${base}/travel-doc`)}><LuPlane size={22} /><span>{t('Thẻ nhập cảnh')}</span></button>
-          <button className="quick glass-card" onClick={() => go(`${base}/emergency`)}><LuPhone size={22} /><span>{t('Khẩn cấp')}</span></button>
-        </section>
+        {!viewOnly && <section className="quick-row" aria-label={t('Truy cập nhanh')}>
+          <HomeLink id="documents" path={`${base}/wallet`} label={t('Giấy tờ')} icon={<LuWallet size={22} />} essential />
+          <HomeLink id="immigration" path={`${base}/travel-doc`} label={t('Thẻ nhập cảnh')} icon={<LuPlane size={22} />} essential />
+          <HomeLink id="emergency" path={`${base}/emergency`} label={t('Khẩn cấp')} icon={<LuPhone size={22} />} essential />
+        </section>}
 
         {hotel && (
-          <section className="glass-card hotel-card">
-            <p className="muted xsmall">{t('KHÁCH SẠN · thông tin bạn cung cấp')}</p>
+          <section className="glass-card hotel-card" style={designStyle(hotelDesign)}>
+            <p className="muted xsmall"><DesignVisual design={hotelDesign} fallback={null} /> {hotelDesign.label || t('KHÁCH SẠN · thông tin bạn cung cấp')}</p>
             <h3>{hotel.name}</h3>
             {hotel.addressZh && <p className="zh big-zh" lang="zh-CN">{hotel.addressZh}</p>}
             {hotel.addressEn && <p className="small muted">{hotel.addressEn}</p>}
@@ -177,24 +180,21 @@ export function JourneyHome() {
           ))}
         </div>
 
-        <h2 className="section-title display">{t('Góc nhỏ của Chang')}</h2>
+        {!viewOnly && <><h2 className="section-title display">{t('Góc nhỏ của Chang')}</h2>
         <div className="feature-grid">
           {[
             [LuHeart, t('Kỷ niệm'), 'memories'], [LuReceipt, t('Ngân sách'), 'budget'], [LuUtensils, t('Food Passport'), 'food'], [LuLanguages, t('Ngôn ngữ'), 'language'],
             [LuListChecks, t('Checklist'), 'checklist'], [LuCar, t('Di chuyển'), 'transport'], [LuCloudSun, t('Thời tiết & trang phục'), 'weather'], [LuSparkles, isXmas ? t('Phép màu Giáng sinh') : t('Phép màu'), 'magic'],
             [LuBookOpen, t('Storybook'), 'storybook'], [LuPenLine, t('Viết kỷ niệm'), 'memories/new'],
           ].map(([Icon, label, path]: any) => (
-            <button key={path} className="feature-tile glass-card" onClick={() => go(`${base}/${path}`)}>
-              <Icon size={22} />
-              <span>{label}</span>
-            </button>
+            <HomeLink key={path} id={`shortcut:${path}`} path={`${base}/${path}`} label={label} icon={<Icon size={22} />} />
           ))}
-        </div>
+        </div></>}
 
-        <button className="library-banner" data-testid="home-library" onClick={() => go(`${base}/features`)}>
-          <span className="library-ic"><LuLayoutGrid size={22} /></span>
+        <button className="library-banner" style={designStyle(libraryDesign)} data-testid="home-library" onClick={() => go(`${base}/features`)}>
+          <span className="library-ic"><DesignVisual design={libraryDesign} fallback={<LuLayoutGrid size={22} />} /></span>
           <span className="grow">
-            <b>{t('Thư viện tính năng')}</b>
+            <b>{libraryDesign.label || t('Thư viện tính năng')}</b>
             <span className="small muted block">{t('Tất cả công cụ của chuyến đi, chia theo nhóm')}</span>
           </span>
           <span aria-hidden="true">›</span>
@@ -229,4 +229,10 @@ function CountdownLine({ days, city }: { days: number; city: string }) {
       {a}<b className="big-num">{days}</b>{b}
     </p>
   );
+}
+
+function HomeLink({ id, path, label, icon, essential = false }: { id: string; path: string; label: string; icon: any; essential?: boolean }) {
+  const design = useComponentDesign(id);
+  return <DesignButton design={design} className={essential ? 'quick glass-card' : 'feature-tile glass-card'} label={label}
+    fallback={icon} onClick={() => go(path)} essential={essential} />;
 }

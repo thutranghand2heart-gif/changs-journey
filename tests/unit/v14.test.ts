@@ -77,3 +77,29 @@ test('share rejects a compressed archive, unsafe path, and changed data', async 
   raw[at] ^= 1;
   await assert.rejects(parseShare(raw));
 });
+
+import type { GlobalSettings } from '../../src/db/schema';
+import { componentDesign } from '../../src/lib/design';
+
+test('design cascade preserves defaults and resolves each field from the most specific scope', () => {
+  const { journey } = buildDemoBundle();
+  const global: GlobalSettings = {
+    id: 'global', language: 'vi', reducedMotion: 'system', performanceMode: false, seeded: [], backups: [],
+    design: { documents: { opacity: .8, width: 24, label: 'Global label', gap: 5 } },
+    themeDesign: { 'christmas-emerald': { documents: { opacity: .6, width: 30 } } },
+  };
+  journey.settings.components = { documents: { opacity: .4, label: 'Trip label' } };
+  journey.settings.componentOverrides = { documents: { opacity: 1 } };
+  assert.deepEqual(componentDesign('documents', journey.settings, global), { opacity: 1, width: 30, label: 'Trip label', gap: 5 });
+  assert.deepEqual(componentDesign('unconfigured', journey.settings, global), {});
+});
+
+test('preset and personal share packages cannot be imported interchangeably', async () => {
+  const { journey } = buildDemoBundle();
+  const source: Dataset = { stores: { journeys: [journey] }, blobs: new Map() };
+  const copy = selectShareData(source, journey, { design: false, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false }, journey.settings, {});
+  const raw = await makeShare(copy, 'editable', '1.4.0-dev.1', undefined, 'preset');
+  await assert.rejects(parseShare(raw));
+  const imported = await parseShare(raw, undefined, 'preset');
+  assert.equal(imported.data.stores.journeys![0].title, journey.title);
+});

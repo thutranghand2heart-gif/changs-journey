@@ -5,6 +5,8 @@ import { defaultJourneySettings } from '../../db/repo';
 import { collectAll, entriesOf } from '../../lib/backupIo';
 import { remapAsNew, type Dataset } from '../../lib/backup';
 import { useArtwork } from "../../ui/art";
+import { componentDesign } from '../../lib/design';
+import { useApp } from '../../ui/app-context';
 import { LayerPreview } from "../../ui/LayerEditor";
 import { getArtwork } from '../../lib/artwork';
 import { makeShare, parseShare, selectShareData, shareSize, SHARE_LIMIT, type ShareMode, type ShareSelection } from '../../lib/share';
@@ -13,7 +15,6 @@ import { downloadBlob } from '../../lib/util';
 import { APP_VERSION } from '../../ui/UpdateNotice';
 import { BlobImg, Field, go, PageHeader, pickFiles, useStore, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
-import { JourneyTree } from '../../art/TreeArt';
 
 const DEFAULT: ShareSelection = { design: true, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false };
 
@@ -28,6 +29,7 @@ function Preview({ data, size }: { data: Dataset; size: number }) {
 export function ShareExport() {
   const { journey } = useJourney();
   const toast = useToast();
+  const { settings: global } = useApp();
   const [selected, setSelected] = useState(DEFAULT);
   const [mode, setMode] = useState<ShareMode>('view');
   const [password, setPassword] = useState('');
@@ -42,7 +44,15 @@ export function ShareExport() {
     setBusy(true);
     try {
       const [source, artwork] = await Promise.all([collectAll(), getArtwork()]);
-      setPreview(selectShareData(source, journey, selected, defaultJourneySettings(), artwork.assets));
+      const settings = journey.settings;
+      const keys = new Set([
+        ...Object.keys(global.design ?? {}), ...Object.keys(global.themeDesign?.[settings.theme] ?? {}),
+        ...Object.keys(settings.components ?? {}), ...Object.keys(settings.componentOverrides ?? {}),
+      ]);
+      const design = { ...settings, components: undefined, componentOverrides: Object.fromEntries(
+        [...keys].map(key => [key, componentDesign(key, settings, global)]),
+      ) };
+      setPreview(selectShareData(source, { ...journey, settings: design }, selected, defaultJourneySettings(), artwork.assets));
     } catch (error) { toast((error as Error).message); }
     finally { setBusy(false); }
   };
@@ -131,12 +141,11 @@ export function SharedJourney({ tab }: { tab?: string }) {
   const food = useStore<FoodEntry>('food', journey.id);
   const postcards = useStore<Postcard>('postcards', journey.id);
   const artwork = useArtwork();
+  const base = `/j/${journey.id}`;
   return <div className="page stack">
-    <PageHeader title={journey.title} sub={t('Chỉ xem')} back="/" />
-    {!tab && <>
-      {(journey.settings.theme === 'christmas-emerald' || journey.settings.treeArt?.placement) && <div className="tree-design-preview"><JourneyTree journey={journey} animate={false} lights={false} /></div>}
-      {journey.settings.coverBlobId && <BlobImg id={journey.settings.coverBlobId} className="share-image" />}
-      {journey.settings.countdownStickerBlobId && <BlobImg id={journey.settings.countdownStickerBlobId} className="share-image" />}
+    <PageHeader title={journey.title} sub={t('Chỉ xem')} back={base} />
+    {tab === 'features' && <>
+      {!!journey.settings.music?.playlists.length && <button className="btn" onClick={() => go(`${base}/music`)}>{t('Xưởng âm nhạc')}</button>}
       {pages.map(page => <LayerPreview key={page.id} bg={{ assetId: page.bgAssetId, aspect: artwork.assets[page.bgAssetId] ? 1 / artwork.assets[page.bgAssetId].aspect : 1.4 }} layers={page.layers} />)}
       {food.map(item => <article key={item.id} className="card"><h3>{item.dish}</h3><p>{item.place}</p><p>{item.notes}</p>{item.photoBlobIds.map(id => <BlobImg id={id} key={id} className="share-image" />)}</article>)}
       {postcards.map(item => <article key={item.id} className="card">{item.layers ? <LayerPreview bg={{ assetId: item.templateId, aspect: .7 }} layers={item.layers} /> : item.blobId && <BlobImg id={item.blobId} className="share-image" />}<p>{item.message}</p></article>)}

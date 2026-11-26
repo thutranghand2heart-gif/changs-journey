@@ -3,6 +3,7 @@ import { LuHouse, LuBookOpen, LuMap, LuCamera, LuWallet } from 'react-icons/lu';
 import type { Activity, Day, Journey, Place } from '../../db/schema';
 import * as db from '../../db/idb';
 import { go, useLive } from '../../ui/core';
+import { DesignButton, useComponentDesign } from '../../ui/design';
 import { ArtIcon, JourneyArtwork } from '../../ui/art';
 import { seasonalTheme, themeStyle, tokensFor } from '../../lib/themes';
 import { t } from '../../lib/i18n';
@@ -84,16 +85,14 @@ const TAB_ART: Record<string, string> = { '': 'home', journey: 'journey', map: '
 function TabBar({ id, tab, xmas }: { id: string; tab: string; xmas: boolean }) {
   return (
     <nav className={`tabbar ${xmas ? 'tabbar-art' : ''}`} aria-label={t('Điều hướng chuyến đi')}>
-      {TABS.map((x) => {
-        const Icon = x.icon;
-        const on = tab === x.key;
-        return (
-          <button key={x.key} className={on ? 'on' : ''} aria-current={on ? 'page' : undefined} onClick={() => go(`/j/${id}${x.key ? '/' + x.key : ''}`)}>
-            {xmas ? <ArtIcon id={TAB_ART[x.key]} active={on} size={38} fallback={<Icon size={21} />} /> : <Icon size={21} />}
-            <span>{t(x.label)}</span>
-          </button>
-        );
-      })}
+      {TABS.map(tabItem => <DesignedTab key={tabItem.key} item={tabItem} active={tab === tabItem.key} id={id} xmas={xmas} />)}
     </nav>
   );
+}
+function DesignedTab({ item, active, id, xmas }: { item: typeof TABS[number]; active: boolean; id: string; xmas: boolean }) {
+  const Icon = item.icon;
+  const design = useComponentDesign('tab-' + item.label);
+  const fallback = xmas ? <ArtIcon id={TAB_ART[item.key]} active={active} size={38} fallback={<Icon size={21} />} /> : <Icon size={21} />;
+  return <DesignButton design={design} className={active ? 'on' : ''} fallback={fallback} label={t(item.label)} active={active} essential
+    onClick={() => go(`/j/${id}${item.key ? '/' + item.key : ''}`)} />;
 }

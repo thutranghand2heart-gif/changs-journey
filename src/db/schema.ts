@@ -45,6 +45,26 @@ export interface TreeDesign {
 
 export type SeasonalEffect = 'snow' | 'stars' | 'dust' | 'sakura' | 'flamboyant' | 'leaves';
 
+export interface ComponentDesign {
+  blobId?: ID;
+  label?: string;
+  width?: number;
+  height?: number;
+  x?: number;
+  y?: number;
+  gap?: number;
+  rotation?: number;
+  opacity?: number;
+  radius?: number;
+  border?: string;
+  background?: string;
+  glow?: boolean;
+  hidden?: boolean;
+  order?: number;
+}
+export type DesignMap = Record<string, ComponentDesign>;
+export interface DesignPreset { id: ID; name: string; components: DesignMap }
+
 export interface MusicTrack { blobId: ID; label: string }
 export interface MusicPlaylist { id: ID; name: string; tracks: MusicTrack[] }
 export interface MusicDesign {
@@ -73,6 +93,9 @@ export interface JourneySettings {
   treeArt?: TreeDesign;
   stickerScale?: number;
   stickerOpacity?: number;
+  components?: DesignMap;
+  componentOverrides?: DesignMap;
+  flight?: { speed?: number; size?: number; range?: number; surprise?: boolean };
   music?: MusicDesign;
   sharedArtwork?: Record<string, import('../lib/artwork').ArtAsset>;
   seasonal?: {
@@ -367,6 +390,9 @@ export interface GlobalSettings {
   vault?: { salt: string; verifier: { iv: string; data: string }; iterations: number; createdAt: string };
   backups: BackupLog[];
   seeded: string[];
+  design?: DesignMap;
+  themeDesign?: Partial<Record<ThemeId, DesignMap>>;
+  designPresets?: DesignPreset[];
   translation?: TranslationSettings;
 }
 /** A saved translation of one user-entered text field. Stored on the device → readable offline. */

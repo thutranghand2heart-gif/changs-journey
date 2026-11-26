@@ -1,7 +1,7 @@
 // Portable, versioned backup (.changbackup = zip, optionally AES-GCM sealed).
 // Integrity: SHA-256 of every file recorded in manifest.json and re-checked on read.
 import JSZip from 'jszip';
-import { BACKUP_FORMAT, BACKUP_FORMAT_VERSION, SCHEMA_VERSION, STORES, type BlobRecord, type StoreName } from '../db/schema';
+import { BACKUP_FORMAT, BACKUP_FORMAT_VERSION, SCHEMA_VERSION, STORES, type BlobRecord, type Journey, type StoreName } from '../db/schema';
 import { isSealed, openSealed, sealBackup, sha256Hex } from './crypto';
 import { uid } from './util';
 import { t } from './i18n';
@@ -110,6 +110,14 @@ export function sliceJourney(data: Dataset, journeyId: string): Dataset {
   for (const s of STORES) {
     if (s === 'settings' || s === 'world') continue;
     stores[s] = (data.stores[s] ?? []).filter((r: any) => (s === 'journeys' ? r.id === journeyId : r.journeyId === journeyId));
+  }
+  const journey = stores.journeys?.[0] as Journey | undefined;
+  if (journey) {
+    const settings = journey.settings;
+    const references = new Set([...Object.values(settings.components ?? {}), ...Object.values(settings.componentOverrides ?? {})].map(item => item.blobId));
+    const owned = new Set((stores.blobs ?? []).map(blob => blob.id));
+    stores.blobs = [...(stores.blobs ?? []), ...(data.stores.blobs ?? []).filter(blob =>
+      references.has(blob.id) && !owned.has(blob.id)).map(blob => ({ ...blob, journeyId }))];
   }
   const blobIds = new Set((stores.blobs ?? []).map((b: any) => b.id));
   return { stores, blobs: new Map([...data.blobs].filter(([id]) => blobIds.has(id))) };

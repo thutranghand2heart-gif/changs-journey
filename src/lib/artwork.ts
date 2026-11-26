@@ -3,7 +3,7 @@
 // versions; a user replacement keeps the pack version so "restore default" works.
 import JSZip from 'jszip';
 import * as db from '../db/idb';
-import type { BlobRecord } from '../db/schema';
+import type { BlobRecord, GlobalSettings, Journey, DesignMap } from '../db/schema';
 import { uid, nowIso } from './util';
 import { tr } from './i18n';
 
@@ -58,6 +58,22 @@ async function saveArtwork(s: ArtworkState) {
 }
 db.onChange(() => (cache = null));
 
+async function deleteUnusedArtBlobs(ids: (string | undefined)[]) {
+  const global = await db.get<GlobalSettings>('settings', 'global');
+  const journeys = await db.getAll<Journey>('journeys');
+  const state = await getArtwork();
+  const maps: (DesignMap | undefined)[] = [
+    global?.design, ...Object.values(global?.themeDesign ?? {}),
+    ...(global?.designPresets ?? []).map(preset => preset.components),
+    ...journeys.flatMap(journey => [journey.settings.components, journey.settings.componentOverrides]),
+  ];
+  const retained = new Set(maps.flatMap(map => Object.values(map ?? {}).map(item => item.blobId)));
+  for (const asset of Object.values(state.assets)) {
+    for (const id of [...Object.values(asset.files), ...Object.values(asset.packFiles ?? {})]) retained.add(id);
+  }
+  for (const id of new Set(ids)) if (id && !retained.has(id)) await db.del('blobs', id);
+}
+
 async function putBlob(data: ArrayBuffer, mime: string, name: string): Promise<string> {
   const rec: BlobRecord = { id: uid('b'), journeyId: ART_OWNER, mime, name, size: data.byteLength, data, createdAt: nowIso() };
   await db.put('blobs', rec, true);
@@ -88,24 +104,32 @@ export async function importArtworkPack(file: Blob, onProgress?: (done: number, 
     onProgress?.(i++, man.assets.length);
     try {
       const files: ArtFiles = { orig: '' };
+      const prev = next.assets[a.id];
+      const priorFiles = prev?.source === 'custom' ? prev.packFiles : prev?.files;
       for (const [variant, path] of Object.entries(a.files as Record<string, string>)) {
         const f = zip.file(path);
         if (!f) throw new Error('missing ' + path);
         const buf: ArrayBuffer = await f.async('arraybuffer');
-        if (a.sha256?.[variant] && (await sha256(buf)) !== a.sha256[variant]) throw new Error('checksum ' + path);
-        (files as any)[variant] = await putBlob(buf, mimeOf(path), path.split('/').pop()!);
+        const digest = await sha256(buf);
+        if (a.sha256?.[variant] && digest !== a.sha256[variant]) throw new Error('checksum ' + path);
+        const key = variant as ArtVariant;
+        const previousId = priorFiles?.[key];
+        const record = previousId ? await db.get<BlobRecord>('blobs', previousId) : undefined;
+        const previousData = record?.data instanceof Blob ? await record.data.arrayBuffer() : record?.data;
+        files[key] = previousId && previousData && await sha256(previousData) === digest
+          ? previousId
+          : await putBlob(buf, mimeOf(path), path.split('/').pop()!);
       }
-      const prev = next.assets[a.id];
       const base: ArtAsset = {
         id: a.id, name: a.name, group: a.group, theme: a.theme, placement: a.placement, width: a.width, height: a.height, aspect: a.aspect,
         alpha: !!a.alpha, privacy: 'private-local', source: 'pack', files, hole: a.hole, textBox: a.textBox, safe: a.safe, glass: a.glass, note: a.note, importedAt: nowIso(),
       };
       if (prev?.source === 'custom') {
-        if (prev.packFiles) oldPackBlobs.push(...Object.values(prev.packFiles));
+        if (prev.packFiles) oldPackBlobs.push(...Object.values(prev.packFiles).filter(id => !Object.values(files).includes(id)));
         next.assets[a.id] = { ...prev, packFiles: files };
         res.keptCustom++;
       } else {
-        if (prev) oldPackBlobs.push(...Object.values(prev.files));
+        if (prev) oldPackBlobs.push(...Object.values(prev.files).filter(id => !Object.values(files).includes(id)));
         next.assets[a.id] = base;
         prev ? res.updated++ : res.added++;
       }
@@ -114,7 +138,7 @@ export async function importArtworkPack(file: Blob, onProgress?: (done: number, 
     }
   }
   await saveArtwork(next);
-  for (const id of oldPackBlobs) if (id) await db.del('blobs', id);
+  await deleteUnusedArtBlobs(oldPackBlobs);
   onProgress?.(man.assets.length, man.assets.length);
   db.notify();
   return res;
@@ -127,25 +151,28 @@ export async function replaceAsset(id: string, file: File) {
   if (!a) return;
   const img = await createImageBitmap(file);
   const blobId = await putBlob(await file.arrayBuffer(), file.type || 'image/png', file.name);
-  if (a.source === 'custom') for (const b of Object.values(a.files)) if (b) await db.del('blobs', b);
+  const old = a.source === 'custom' ? Object.values(a.files) : [];
   s.assets[id] = { ...a, source: 'custom', files: { orig: blobId, mask: a.packFiles?.mask ?? a.files.mask }, packFiles: a.packFiles ?? a.files, width: img.width, height: img.height, aspect: +(img.width / img.height).toFixed(4) };
   img.close?.();
   await saveArtwork(s);
+  await deleteUnusedArtBlobs(old);
   db.notify();
 }
 export async function restoreDefault(id: string) {
   const s = await getArtwork();
   const a = s.assets[id];
   if (!a || a.source !== 'custom' || !a.packFiles) return;
-  for (const [k, b] of Object.entries(a.files)) if (b && b !== a.packFiles[k as ArtVariant]) await db.del('blobs', b);
+  const old = Object.values(a.files);
   s.assets[id] = { ...a, source: 'pack', files: a.packFiles, packFiles: undefined };
   await saveArtwork(s);
+  await deleteUnusedArtBlobs(old);
   db.notify();
 }
 export async function removeAllArtwork() {
   const s = await getArtwork();
-  for (const a of Object.values(s.assets)) for (const b of [...Object.values(a.files), ...Object.values(a.packFiles ?? {})]) if (b) await db.del('blobs', b);
+  const old = Object.values(s.assets).flatMap(a => [...Object.values(a.files), ...Object.values(a.packFiles ?? {})]);
   await saveArtwork({ id: 'artwork', assets: {} });
+  await deleteUnusedArtBlobs(old);
   db.notify();
 }
 

@@ -31,7 +31,7 @@ export function entriesOf(data: Dataset): { store: StoreName; value: unknown }[]
 /** Adds a journey from the backup as a brand-new journey (new ids). Never touches existing data. */
 export async function restoreAsNew(data: Dataset, journeyId: string) {
   const fresh = remapAsNew(sliceJourney(data, journeyId));
-  await db.putMany(entriesOf(fresh));
+  await db.putMany(entriesOf(fresh), true);
   return fresh.stores.journeys?.[0]?.id as string;
 }
 
@@ -40,7 +40,14 @@ export async function restoreSelective(data: Dataset, journeyIds: string[]) {
   const existing = new Set((await db.getAll<{ id: string }>('journeys')).map((j) => j.id));
   for (const id of journeyIds) {
     if (existing.has(id)) await restoreAsNew(data, id);
-    else await db.putMany(entriesOf(sliceJourney(data, id)));
+    else {
+      try {
+        await db.putMany(entriesOf(sliceJourney(data, id)), true);
+      } catch (error) {
+        if (!(error instanceof db.StorageError) || !error.message.startsWith('ConstraintError:')) throw error;
+        await restoreAsNew(data, id);
+      }
+    }
   }
 }
 

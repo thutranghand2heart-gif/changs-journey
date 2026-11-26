@@ -224,8 +224,9 @@ export function useBlobUrl(id?: string): { url: string | null; state: 'loading' 
         if (!b) return alive && setSt({ url: null, state: 'missing' });
         blob = b;
       }
+      if (!alive) return;
       url = URL.createObjectURL(blob);
-      if (alive) setSt({ url, state: 'ok', mime: r.rec.mime });
+      setSt({ url, state: 'ok', mime: r.rec.mime });
     })().catch(() => alive && setSt({ url: null, state: 'missing' }));
     return () => {
       alive = false;

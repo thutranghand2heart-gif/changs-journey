@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useRef, useState } from 'react';
+import type { JourneySettings } from '../../db/schema';
 import { useBlobUrl } from '../../ui/core';
 import { t } from '../../lib/i18n';
 
@@ -50,7 +51,7 @@ export function flightAt(s: number, closed: boolean): Pt {
   return [catmull(a[0], b[0], c[0], d[0], u), catmull(a[1], b[1], c[1], d[1], u), catmull(a[2], b[2], c[2], d[2], u)];
 }
 
-export function MagicalFlight({ blobId, mode, onEnd }: { blobId?: string; mode: 'once' | 'loop'; onEnd: () => void }) {
+export function MagicalFlight({ blobId, mode, design, onEnd }: { blobId?: string; mode: 'once' | 'timed' | 'loop'; design?: JourneySettings['flight']; onEnd: () => void }) {
   const { url } = useBlobUrl(blobId);
   const el = useRef<HTMLDivElement | null>(null);
   const cv = useRef<HTMLCanvasElement | null>(null);
@@ -60,28 +61,36 @@ export function MagicalFlight({ blobId, mode, onEnd }: { blobId?: string; mode: 
     if (!url) return;
     const node = el.current, c = cv.current;
     if (!node || !c) return;
-    const ctx = c.getContext('2d')!;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
     const dpr = Math.min(2, devicePixelRatio || 1);
     let W = innerWidth, H = innerHeight;
     const fit = () => { W = innerWidth; H = innerHeight; c.width = W * dpr; c.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); };
     fit();
     addEventListener('resize', fit);
-    const DUR = 26000; // one full flight
-    const t0 = performance.now();
+    const duration = mode === 'once' ? 13000 : 26000;
+    const speed = design?.speed ?? 1;
+    const amount = design?.range ?? 1;
+    let elapsed = 0;
+    let previousFrame = performance.now();
     let prev = flightAt(0, mode === 'loop');
     let face = 1;
     type Dust = { x: number; y: number; vx: number; vy: number; life: number; r: number };
     const dust: Dust[] = [];
     let raf = 0;
     const frame = (now: number) => {
-      const el2 = now - t0;
-      let s = el2 / DUR;
-      if (mode === 'once' && s >= 1) { onEnd(); return; }
+      const dt = Math.min(40, now - previousFrame);
+      previousFrame = now;
+      if (document.hidden) return;
+      elapsed += dt;
+      let s = elapsed * speed / duration;
+      if ((mode === 'once' && s >= 1) || (mode === 'timed' && elapsed >= duration)) { onEnd(); return; }
       s = s % 1;
-      const p = flightAt(s, mode === 'loop');
+      const raw = flightAt(s, mode !== 'once');
+      const p: Pt = [raw[0], 0.42 + (raw[1] - 0.42) * amount, raw[2]];
       const baseW = Math.min(300, Math.max(170, W * 0.5));
       const scale = 0.5 + p[2] * 0.6; // near/far
-      const w = baseW * scale, h = w / aspect;
+      const w = baseW * scale * (design?.size ?? 1), h = w / aspect;
       const x = p[0] * W, y = p[1] * H;
       const vx = x - prev[0] * W, vy = y - prev[1] * H;
       if (Math.abs(vx) > 0.4) face = vx >= 0 ? 1 : -1; // turn naturally with the direction of travel (hysteresis)
@@ -115,14 +124,26 @@ export function MagicalFlight({ blobId, mode, onEnd }: { blobId?: string; mode: 
       ctx.globalAlpha = 1;
       raf = requestAnimationFrame(frame);
     };
-    raf = requestAnimationFrame(frame);
-    return () => { cancelAnimationFrame(raf); removeEventListener('resize', fit); };
-  }, [url, mode, aspect]);
+    const visibility = () => {
+      cancelAnimationFrame(raf);
+      if (!document.hidden) {
+        previousFrame = performance.now();
+        raf = requestAnimationFrame(frame);
+      }
+    };
+    visibility();
+    document.addEventListener('visibilitychange', visibility);
+    return () => {
+      cancelAnimationFrame(raf);
+      removeEventListener('resize', fit);
+      document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [url, mode, aspect, design?.speed, design?.range, design?.size]);
 
   if (!url) return null;
   return createPortal(
-    <div className="flight-layer" aria-hidden="true" data-testid="magical-flight" data-mode={mode}>
-      <canvas ref={cv} className="flight-dust" />
+    <div className="flight-layer" data-testid="magical-flight" data-mode={mode}>
+      <canvas ref={cv} className="flight-dust" aria-hidden="true" />
       <div ref={el} className="flight-sleigh">
         <img src={url} alt="" draggable={false} onLoad={(e: any) => e.target.naturalWidth && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />
       </div>

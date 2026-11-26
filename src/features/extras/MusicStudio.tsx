@@ -84,13 +84,14 @@ function pause(fade?: boolean) {
 
 const EMPTY: MusicDesign = { playlists: [] };
 
-export function MusicStudio() {
+export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey } = useJourney();
   const toast = useToast();
   const settings = journey.settings.music ?? EMPTY;
   const currentSettings = useRef(settings);
   currentSettings.current = settings;
-  const list = settings.playlists.find(item => item.id === settings.selected)
+  const [viewPlaylist, setViewPlaylist] = useState<string | undefined>(undefined);
+  const list = settings.playlists.find(item => item.id === (viewOnly && viewPlaylist ? viewPlaylist : settings.selected))
     ?? settings.playlists.find(item => item.id === settings.byTheme?.[journey.settings.theme])
     ?? settings.playlists[0];
   const [name, setName] = useState('');
@@ -110,7 +111,7 @@ export function MusicStudio() {
   const play = async (position: number) => {
     if (!list) return;
     try {
-      await playTrack(journey.id, list, position, settings, track => { void save({ lastBlobId: track.blobId }); });
+      await playTrack(journey.id, list, position, settings, track => { if (!viewOnly) void save({ lastBlobId: track.blobId }); });
     } catch (error) {
       toast((error as Error).name === 'NotAllowedError' ? t('Chạm Phát lần nữa để cho phép âm thanh.') : t('Không đọc được tệp âm thanh.'));
     }
@@ -155,7 +156,7 @@ export function MusicStudio() {
   return <div className="page">
     <PageHeader title={t('Xưởng âm nhạc')} back={`/j/${journey.id}/features`} />
     <div className="stack">
-      <form className="card stack-s" onSubmit={(event: Event) => {
+      {!viewOnly && <form className="card stack-s" onSubmit={(event: Event) => {
         event.preventDefault();
         if (!name.trim()) return;
         const added = { id: uid('playlist'), name: name.trim(), tracks: [] };
@@ -164,13 +165,17 @@ export function MusicStudio() {
       }}>
         <Field label={t('Tên danh sách phát')}><input value={name} maxLength={80} onChange={(event: any) => setName(event.target.value)} /></Field>
         <button className="btn">{t('Tạo danh sách phát')}</button>
-      </form>
+      </form>}
       {list && <section className="card stack-s">
-        <Field label={t('Danh sách phát')}><select value={settings.selected ?? ''} onChange={(event: any) => void save({ selected: event.target.value || undefined })}>
+        <Field label={t('Danh sách phát')}><select value={(viewOnly ? viewPlaylist ?? settings.selected : settings.selected) ?? ''} onChange={(event: any) => {
+          const selected = event.target.value || undefined;
+          if (viewOnly) setViewPlaylist(selected);
+          else void save({ selected });
+        }}>
           <option value="">{t('Theo chủ đề')}</option>
           {settings.playlists.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
         </select></Field>
-        <button className="btn small" onClick={() => save({ selected: undefined, byTheme: { ...settings.byTheme, [journey.settings.theme]: list.id } })}>{t('Dùng danh sách này cho chủ đề hiện tại')}</button>
+        {!viewOnly && <><button className="btn small" onClick={() => save({ selected: undefined, byTheme: { ...settings.byTheme, [journey.settings.theme]: list.id } })}>{t('Dùng danh sách này cho chủ đề hiện tại')}</button>
         <button className="btn small" disabled={busy} onClick={importTracks}>{t('Nhập tệp nhạc')}</button>
         {list.tracks.map((track, i) => <div key={track.blobId} className="stack-s">
           <Field label={t('Tên hiển thị')}><input key={track.label} defaultValue={track.label} maxLength={160} onBlur={(event: any) => {
@@ -189,13 +194,14 @@ export function MusicStudio() {
               void replace({ ...list, tracks: list.tracks.filter(item => item !== track) });
             }}>{t('delete')}</button>
           </div>
-        </div>)}
+        </div>)}</>}
+        {viewOnly && <ol>{list.tracks.map(track => <li key={track.blobId}>{track.label}</li>)}</ol>}
         <div className="row wrap gap-s">
           <button className="btn small" disabled={!list.tracks.length} onClick={() => play(nextTrack(list.tracks, Math.max(index, 0), -1, true) ?? 0)}>{t('Bài trước')}</button>
           <button className="btn primary" disabled={!list.tracks.length} onClick={toggle}>{playing ? t('Tạm dừng') : t('Phát')}</button>
           <button className="btn small" disabled={!list.tracks.length} onClick={() => play(nextTrack(list.tracks, index, 1, true) ?? 0)}>{t('Bài tiếp theo')}</button>
         </div>
-        <Field label={t('Âm lượng')}><input type="range" min="0" max="1" step=".05" value={settings.volume ?? .7} onChange={(event: any) => {
+        {!viewOnly && <><Field label={t('Âm lượng')}><input type="range" min="0" max="1" step=".05" value={settings.volume ?? .7} onChange={(event: any) => {
           const volume = Number(event.target.value);
           if (audio) audio.volume = volume;
           void save({ volume });
@@ -210,7 +216,7 @@ export function MusicStudio() {
         <div className="row wrap gap-s">
           <button disabled={minutes < 1 || minutes > 180} className="btn small" onClick={() => { clearTimeout(timer); timer = setTimeout(() => pause(settings.fade), minutes * 60_000); toast(t('Đã hẹn giờ tắt nhạc.')); }}>{t('Hẹn giờ')}</button>
           <button className="btn small ghost" onClick={() => clearTimeout(timer)}>{t('Hủy hẹn giờ')}</button>
-        </div>
+        </div></>}
       </section>}
     </div>
   </div>;

@@ -8,7 +8,9 @@ import { activeEffects, THEMES } from '../../lib/themes';
 import { LanguageList } from '../../ui/Language';
 import { t } from '../../lib/i18n';
 import { useCt } from '../../ui/contentTx';
-import { JourneyTree } from "../../art/TreeArt";
+import { DesignButton, useComponentDesign } from '../../ui/design';
+import { ComponentStudio } from './ComponentStudio';
+import { JourneyTree } from '../../art/TreeArt';
 import { ArtIcon } from '../../ui/art';
 import { LuMusic, LuBookHeart, LuImages, LuBookOpen, LuFrame, LuGift, LuPenLine, LuMail, LuHourglass, LuSparkles, LuDownload, LuUtensils, LuReceipt, LuPlane, LuTrainFront, LuCloudSun, LuListChecks, LuLanguages, LuPhone, LuGlobe, LuSearch, LuSnowflake, LuPalette, LuImage, LuLock, LuArchive, LuWifiOff, LuCalendarDays, LuMapPin, LuHeart, LuFileText } from 'react-icons/lu';
 
@@ -40,16 +42,20 @@ export function FeatureLibrary() {
           <h3>{g}</h3>
           <div className="feat-grid">
             {items.map(([l, p, art, Icon]) => (
-              <button key={p} className="feat" onClick={() => go(p)}>
-                {xmas && art ? <span className="feat-ic art"><ArtIcon id={art} size={48} fallback={<Icon size={22} />} /></span> : <span className="feat-ic line" aria-hidden="true"><Icon size={22} strokeWidth={1.6} /></span>}
-                <span className="feat-l">{l}</span>
-              </button>
+              <LibraryLink key={p} path={p} id={p.replace(b + '/', '').split('?')[0]} label={l} icon={Icon} art={xmas ? art : null} />
             ))}
           </div>
         </section>
       ))}
     </div>
   );
+}
+
+function LibraryLink({ path, id, label, icon: Icon, art }: { path: string; id: string; label: string; icon: any; art: string | null }) {
+  const design = useComponentDesign(`library:${id}`);
+  const fallback = art ? <span className="feat-ic art"><ArtIcon id={art} size={48} fallback={<Icon size={22} />} /></span> : <span className="feat-ic line" aria-hidden="true"><Icon size={22} strokeWidth={1.6} /></span>;
+  return <DesignButton design={design} className="feat" fallback={fallback} label={label} onClick={() => go(path)}
+    essential={['travel-doc', 'emergency', 'appearance'].includes(id)} />;
 }
 
 export function SearchPage() {
@@ -117,6 +123,7 @@ export function AppearancePage() {
             ))}
           </div>
         )}
+        <ComponentStudio />
         <SeasonalSettings />
         <StickerSettings />
         <TreePlacement />

@@ -11,6 +11,9 @@ import { makeDocPrivate, readPrivateDoc, vaultUnlocked } from '../../lib/vault';
 import { addAttachmentFromFile, attIds, deleteAttachmentEverywhere, deleteRecord, isBooking, linkAttachments, linkStandaloneInto, newRecord, orphanAttachments, referencesOf, unlinkAttachment } from '../../lib/wallet';
 import { t, tr, getLang } from '../../lib/i18n';
 import { FlightEditor, flightLine } from './FlightEditor';
+import { DesignVisual, designStyle } from '../../ui/design';
+import { componentDesign } from '../../lib/design';
+import { useApp } from '../../ui/app-context';
 import { Tx } from '../../ui/contentTx';
 
 export const DOC_CATS: Record<WalletDoc['category'], string> = {
@@ -29,6 +32,7 @@ export const ATT_KIND: Record<AttachmentKind, string> = {
 
 export function WalletTab() {
   const { journey: j, days, activities } = useJourney();
+  const { settings: global } = useApp();
   const docs = useStore<WalletDoc>('docs', j.id);
   const atts = useStore<Attachment>('attachments', j.id);
   const [cat, setCat] = useState('all');
@@ -45,10 +49,11 @@ export function WalletTab() {
 
   const card = (d: WalletDoc) => {
     const n = attIds(d).length;
+    const design = componentDesign('wallet:' + d.category, j.settings, global);
     return (
-      <div key={d.id} className="doc-card glass-card">
+      <div key={d.id} className="doc-card glass-card" style={designStyle(design)}>
         <button className="doc-main" onClick={() => setOpen(d.id)}>
-          <span className="doc-ic">{d.privacy === 'private' ? <LuLock /> : DOC_ICON[d.category]}</span>
+          <span className="doc-ic">{d.privacy === 'private' ? <LuLock /> : <DesignVisual design={design} fallback={DOC_ICON[d.category]} />}</span>
           <span className="grow">
             <b>{d.privacy === 'private' ? t('Giấy tờ riêng tư') : <Tx s="docs" r={d} f="title" />}</b>
             {d.category === 'flight' && d.flight && <span className="xsmall block">{flightLine(d.flight, getLang())}</span>}

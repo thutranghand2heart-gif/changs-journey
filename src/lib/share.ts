@@ -23,6 +23,7 @@ interface ShareManifest {
   schemaVersion: number;
   appVersion: string;
   mode: ShareMode;
+  purpose?: 'preset';
   hashes: Record<string, string>;
 }
 
@@ -32,7 +33,7 @@ function valid(condition: unknown): asserts condition {
 
 const DESIGN_KEYS = [
   'theme', 'customColors', 'fontStyle', 'animations', 'openingAnimation', 'decorations', 'backgrounds',
-  'rotateBackgrounds', 'coverBlobId', 'countdownStickerBlobId', 'treeArt', 'stickerScale', 'stickerOpacity', 'seasonal',
+  'rotateBackgrounds', 'coverBlobId', 'countdownStickerBlobId', 'treeArt', 'stickerScale', 'stickerOpacity', 'seasonal', 'flight', 'components', 'componentOverrides',
 ] as const;
 
 export function selectShareData(
@@ -161,7 +162,7 @@ export function shareSize(data: Dataset): number {
     + [...data.blobs.values()].reduce((size, blob) => size + blob.byteLength + 500, 0) + 1000;
 }
 
-export async function makeShare(data: Dataset, mode: ShareMode, appVersion: string, password?: string) {
+export async function makeShare(data: Dataset, mode: ShareMode, appVersion: string, password?: string, purpose?: 'preset') {
   valid(shareSize(data) <= SHARE_LIMIT - 128 && data.blobs.size < 798);
   validateRows(data.stores);
   const hashes: Record<string, string> = {};
@@ -175,7 +176,7 @@ export async function makeShare(data: Dataset, mode: ShareMode, appVersion: stri
   };
   await add('data.json', payload);
   for (const [id, bytes] of data.blobs) await add(`blobs/${id}.bin`, bytes);
-  const manifest: ShareManifest = { format: FORMAT, version: VERSION, schemaVersion: SCHEMA_VERSION, appVersion, mode, hashes };
+  const manifest: ShareManifest = { format: FORMAT, version: VERSION, schemaVersion: SCHEMA_VERSION, appVersion, mode, purpose, hashes };
   zip.file('manifest.json', JSON.stringify(manifest));
   const bytes = await zip.generateAsync({ type: 'uint8array', compression: 'STORE' });
   return password ? sealBackup(password, bytes) : bytes;
@@ -206,6 +207,8 @@ function validateRows(stores: Records) {
   valid(!settings.music || (Array.isArray(settings.music.playlists) && settings.music.playlists.every(list =>
     list && typeof list.name === 'string' && ID.test(list.id) && Array.isArray(list.tracks) &&
     list.tracks.every(track => track && typeof track.label === 'string' && ID.test(track.blobId)))));
+  valid(!settings.flight || Object.entries(settings.flight).every(([key, value]) =>
+    key === 'surprise' ? typeof value === 'boolean' : ['speed', 'size', 'range'].includes(key) && typeof value === 'number' && value >= .5 && value <= 1.8));
   valid(!settings.seasonal || (
     (settings.seasonal.density === undefined || settings.seasonal.density >= .25 && settings.seasonal.density <= 2)
     && (settings.seasonal.speed === undefined || settings.seasonal.speed >= .4 && settings.seasonal.speed <= 2)
@@ -239,7 +242,7 @@ function validateRows(stores: Records) {
   return journey;
 }
 
-export async function parseShare(raw: Uint8Array, password?: string): Promise<{ data: Dataset; mode: ShareMode }> {
+export async function parseShare(raw: Uint8Array, password?: string, purpose?: 'preset'): Promise<{ data: Dataset; mode: ShareMode }> {
   valid(raw.length <= SHARE_LIMIT);
   if (isSealed(raw) && !password) throw new Error('NEED_SHARE_PASSWORD');
   const bytes = isSealed(raw) ? await openSealed(password!, raw) : raw;
@@ -248,7 +251,7 @@ export async function parseShare(raw: Uint8Array, password?: string): Promise<{ 
   const manifestBytes = files.get('manifest.json');
   valid(manifestBytes);
   const manifest = JSON.parse(decode.decode(manifestBytes)) as ShareManifest;
-  valid(manifest?.format === FORMAT && manifest.version === VERSION && manifest.schemaVersion === SCHEMA_VERSION);
+  valid(manifest?.format === FORMAT && manifest.version === VERSION && manifest.schemaVersion === SCHEMA_VERSION && manifest.purpose === purpose);
   valid(typeof manifest.appVersion === 'string' && (manifest.mode === 'view' || manifest.mode === 'editable'));
   valid(manifest.hashes && Object.keys(manifest.hashes).length === files.size - 1);
   for (const [path, data] of files) if (path !== 'manifest.json') valid(await sha256Hex(data) === manifest.hashes[path]);
