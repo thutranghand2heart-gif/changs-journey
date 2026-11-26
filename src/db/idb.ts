@@ -136,11 +136,20 @@ export async function del(store: StoreName, id: string): Promise<void> {
   notify();
 }
 
-export async function clearAll(): Promise<void> {
+/** Replace every store in one transaction so a failed restore keeps the previous database. */
+export async function replaceAll(entries: { store: StoreName; value: unknown }[]): Promise<void> {
   const db = await openDb();
   const tx = db.transaction([...STORES], 'readwrite');
-  for (const s of STORES) tx.objectStore(s).clear();
-  await txDone(tx);
+  const done = txDone(tx);
+  try {
+    for (const store of STORES) tx.objectStore(store).clear();
+    for (const { store, value } of entries) tx.objectStore(store).put(value);
+  } catch (error) {
+    tx.abort();
+    await done.catch(() => undefined);
+    throw error;
+  }
+  await done;
   notify();
 }
 

@@ -46,6 +46,5 @@ export async function restoreSelective(data: Dataset, journeyIds: string[]) {
 
 /** Full replace. Caller must have obtained explicit typed confirmation. */
 export async function restoreFull(data: Dataset) {
-  await db.clearAll();
-  await db.putMany(entriesOf(data));
+  await db.replaceAll(entriesOf(data));
 }
