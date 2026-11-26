@@ -33,7 +33,7 @@ test('playlist navigation wraps only when requested and shuffle avoids the curre
 import JSZip from 'jszip';
 import { buildDemoBundle } from '../fixtures/demoJourney';
 import { remapAsNew, type Dataset } from '../../src/lib/backup';
-import { makeShare, parseShare, selectShareData } from '../../src/lib/share';
+import { makeShare, parseShare, selectShareData, SHARE_LIMIT } from '../../src/lib/share';
 
 test('share preserves selected design and media, excludes sensitive records, and remaps as a copy', async () => {
   const { journey, days, docs, expenses, activities, places } = buildDemoBundle();
@@ -102,4 +102,28 @@ test('preset and personal share packages cannot be imported interchangeably', as
   await assert.rejects(parseShare(raw));
   const imported = await parseShare(raw, undefined, 'preset');
   assert.equal(imported.data.stores.journeys![0].title, journey.title);
+});
+
+test('sensitive share is opt-in, excludes private records and requires encryption', async () => {
+  const { journey } = buildDemoBundle();
+  const identity = { id: 'fake-id', journeyId: journey.id, title: 'Synthetic identity', category: 'immigration', privacy: 'normal', details: 'Local note', attachmentIds: [], activityIds: [] };
+  const ticket = { ...identity, id: 'fake-ticket', title: 'Synthetic ticket', category: 'flight' };
+  const privateItem = { ...identity, id: 'not-shared', privacy: 'private', encrypted: true };
+  const source: Dataset = { stores: { journeys: [journey], docs: [identity, ticket, privateItem], settings: [{ id: 'global', vault: { verifier: 'excluded' } }] }, blobs: new Map() };
+  const selection = { design: false, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false };
+  const fallback = journey.settings;
+  assert.equal(selectShareData(source, journey, selection, fallback, {}).stores.docs, undefined);
+  const data = selectShareData(source, journey, { ...selection, identity: true }, fallback, {});
+  assert.deepEqual(data.stores.docs?.map(doc => doc.id), ['fake-id']);
+  assert.equal(data.stores.docs?.[0].details, '');
+  assert.equal(data.stores.settings, undefined);
+  await assert.rejects(makeShare(data, 'view', '1.4.0-dev.2'));
+  await assert.rejects(makeShare(data, 'view', '1.4.0-dev.2', 'short'));
+  const raw = await makeShare(data, 'view', '1.4.0-dev.2', 'synthetic-test-password');
+  await assert.rejects(parseShare(raw, 'wrong-test-password'));
+  assert.equal((await parseShare(raw, 'synthetic-test-password')).data.stores.docs?.[0].id, 'fake-id');
+});
+
+test('share rejects bytes above its limit before decoding', async () => {
+  await assert.rejects(parseShare(new Uint8Array(SHARE_LIMIT + 1)));
 });

@@ -66,6 +66,12 @@ await step('U1 v1.0.0: import journey, upload two tickets (standalone docs), ope
 
 await step('U2 deploy v1.0.1 over it: update delivered, data + file bytes preserved, migration v2 applied', async () => {
   deploy(NEW_DIST);
+  // Request the same update check that the browser schedules on navigation, without
+  // relying on Chromium's background update cadence in a busy headless run.
+  await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.update();
+  });
   // Like on the iPhone: the first open after a deployment is still served by the OLD (v1.0.0) worker while the new
   // worker installs in the background; the next open runs v1.0.1. Re-open until the new version is running.
   let opens = 0;

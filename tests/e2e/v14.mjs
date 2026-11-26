@@ -90,6 +90,25 @@ try {
   assert.ok(journey.settings.treeArt.scale > 1);
   assert.equal(journey.settings.treeArt.placement, 'journey');
 
+  for (const placement of ['hero', 'fixed', 'home', 'journey']) {
+    await route(p, origin, tripPath + '/appearance');
+    await tree.getByRole('button', { name: 'Sửa', exact: true }).click();
+    await tree.getByLabel('Vị trí hiển thị').selectOption(placement);
+    await tree.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await tree.getByRole('button', { name: 'Sửa', exact: true }).waitFor();
+    await route(p, origin, tripPath);
+    const target = placement === 'hero' ? '.hero-tree-art' : placement === 'home' ? '.tree-stage.tree-home' : '.tree-stage';
+    await p.locator(target).waitFor();
+    if (placement !== 'hero') {
+      assert.equal(await p.locator(target).evaluate(el => getComputedStyle(el).position), placement === 'home' ? 'absolute' : 'fixed');
+      assert.equal(await p.locator(target).evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+    }
+    await route(p, origin, tripPath + '/map');
+    assert.equal(await p.locator('.tree-stage').count(), placement === 'journey' ? 1 : 0);
+  }
+  await route(p, origin, tripPath + '/appearance');
+  console.log('✔ Four tree placements and non-interactive decoration across tabs');
+
   const sticker = p.getByTestId('sticker-settings');
   await choose(p, sticker.getByTestId('sticker-import'), 'tests/fixtures/ticket.png');
   await sticker.locator('img').waitFor();
@@ -109,6 +128,24 @@ try {
   await route(p, origin, tripPath + '/map');
   await route(p, origin, tripPath + '/music');
   await p.getByRole('button', { name: 'Tạm dừng', exact: true }).click();
+  await choose(p, p.getByRole('button', { name: 'Nhập âm thanh môi trường' }), testAudio());
+  await p.getByRole('button', { name: 'Phát âm thanh môi trường', exact: true }).click();
+  await p.getByRole('button', { name: 'Dừng âm thanh môi trường', exact: true }).waitFor();
+  await route(p, origin, tripPath + '/map');
+  await route(p, origin, tripPath + '/music');
+  await p.getByRole('button', { name: 'Dừng âm thanh môi trường', exact: true }).click();
+  console.log('✔ Ambient audio import and independent playback across navigation');
+  if (process.env.TEST_AUDIO_DIR) {
+    for (const name of ['synth.mp3', 'synth.m4a']) {
+      await choose(p, p.getByRole('button', { name: 'Nhập tệp nhạc' }), join(process.env.TEST_AUDIO_DIR, name));
+      const track = p.getByLabel('Tên hiển thị').filter({ visible: true });
+      await p.waitForFunction(expected => Array.from(document.querySelectorAll('input')).some(input => input.value === expected), name);
+      await track.last().locator('../..').getByRole('button', { name: 'Phát', exact: true }).click();
+      await p.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
+      await p.getByRole('button', { name: 'Tạm dừng', exact: true }).click();
+    }
+    console.log('✔ Locally generated MP3 and M4A/AAC import and playback');
+  }
   console.log('✔ WAV import, playlist and playback across app navigation');
 
   await route(p, origin, tripPath + '/share');
@@ -144,6 +181,52 @@ try {
   await reopened.getByRole('heading', { name: 'Winter Lights Demo' }).waitFor();
   console.log('✔ Share imported in a separate context and reopened offline');
 
+  await route(p, origin, tripPath + '/share');
+  await p.getByLabel('Chế độ của người nhận').selectOption('editable');
+  await p.getByRole('button', { name: 'Xem trước' }).click();
+  const [editableDownload] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Xuất tệp .changshare' }).click()]);
+  const editableFile = join(scratch, 'editable.changshare');
+  await editableDownload.saveAs(editableFile);
+  await recipient.setOffline(false);
+  await route(reopened, origin, '/share-import');
+  await choose(reopened, reopened.getByRole('button', { name: 'Chọn tệp' }), editableFile);
+  await reopened.getByRole('button', { name: 'Xem trước' }).click();
+  await reopened.getByText('Bản sao có thể sửa', { exact: true }).waitFor();
+  await reopened.getByRole('button', { name: 'Nhập thành bản sao' }).click();
+  await reopened.getByRole('button', { name: 'Chỉnh thiết kế', exact: true }).waitFor();
+  const recipientTrips = await dbRows(reopened, 'journeys');
+  assert.equal(recipientTrips.length, 2);
+  assert.ok(recipientTrips.some(item => item.shareMode === 'editable' && item.id !== copy.id));
+  console.log('✔ Editable Copy can coexist with View Only in the same independent recipient');
+
+  await route(p, origin, tripPath + '/share');
+  await p.getByLabel('Vé, đặt chỗ và mã QR').check();
+  await p.getByRole('button', { name: 'Xem trước' }).click();
+  await p.getByText('Demo flight', { exact: true }).waitFor();
+  const sensitiveExport = p.getByRole('button', { name: 'Xuất tệp .changshare' });
+  assert.ok(await sensitiveExport.isDisabled());
+  const secret = 'test-only-passphrase';
+  await p.getByLabel('Mật khẩu tệp chia sẻ (tùy chọn)').fill(secret);
+  assert.ok(await sensitiveExport.isDisabled());
+  await p.getByLabel('Tôi xác nhận chia sẻ các mục nhạy cảm trong bản xem trước.').check();
+  const [encryptedDownload] = await Promise.all([p.waitForEvent('download'), sensitiveExport.click()]);
+  const encryptedFile = join(scratch, 'sensitive.changshare');
+  await encryptedDownload.saveAs(encryptedFile);
+  await route(reopened, origin, '/share-import');
+  await choose(reopened, reopened.getByRole('button', { name: 'Chọn tệp' }), encryptedFile);
+  await reopened.getByLabel('Mật khẩu tệp chia sẻ (tùy chọn)').fill('wrong-test-password');
+  await reopened.getByRole('button', { name: 'Xem trước' }).click();
+  await reopened.getByText('Tệp chia sẻ không hợp lệ hoặc mật khẩu không đúng.', { exact: true }).waitFor();
+  assert.equal((await dbRows(reopened, 'journeys')).length, 2);
+  await reopened.getByLabel('Mật khẩu tệp chia sẻ (tùy chọn)').fill(secret);
+  await reopened.getByRole('button', { name: 'Xem trước' }).click();
+  await reopened.getByRole('button', { name: 'Nhập thành bản sao' }).click();
+  await reopened.getByText('Chỉ xem', { exact: true }).waitFor();
+  await reopened.locator('.tabbar').getByRole('button', { name: 'Ví', exact: true }).click();
+  await reopened.getByRole('heading', { name: 'Demo flight' }).waitFor();
+  assert.equal((await dbRows(reopened, 'expenses')).length, 0);
+  console.log('✔ Sensitive ticket opt-in requires confirmation and password; a wrong attempt leaves the recipient intact');
+
   await route(p, origin, '/backup');
   await p.getByLabel('Mã hóa toàn bộ tệp sao lưu (khuyên dùng)').click();
   await p.getByRole('button', { name: 'Tạo bản sao lưu', exact: true }).click();
@@ -175,6 +258,7 @@ try {
     const before = await pageFor(updateContext);
     await before.goto(process.env.UPG_BASE);
     await importDemo(before);
+    const oldVersion = await before.locator('html').getAttribute('data-app-version');
     const oldRows = await dbRows(before, 'journeys');
     const oldActivities = await dbRows(before, 'activities');
     await before.evaluate(() => navigator.serviceWorker.ready.then(() => null));
@@ -190,7 +274,7 @@ try {
     assert.match(await before.locator('html').getAttribute('data-app-version'), /^1\.4\.0/);
     assert.deepEqual(await dbRows(before, 'journeys'), oldRows);
     assert.deepEqual(await dbRows(before, 'activities'), oldActivities);
-    console.log('✔ V1.3 → V1.4 service worker upgrade preserved IndexedDB records');
+    console.log(`✔ ${oldVersion} → V1.4 service worker upgrade preserved IndexedDB records`);
   }
   assert.deepEqual(errors, []);
 } finally {
