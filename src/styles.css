@@ -954,3 +954,12 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .tree-stage-fit.tree-home .tree-art { position: sticky; top: 10vh; height: min(76vh, 660px); width: min(100%, 460px); }
 .tree-stage-fit.tree-home .tree-art img { object-fit: contain; opacity: .68; }
 .jhome:has(.tree-home) { overflow: clip; }
+
+.music-cover-panel { display: grid; grid-template-columns: minmax(74px, .8fr) minmax(0, 1.2fr); align-items: center; gap: 14px; margin-bottom: 10px; }
+.music-artwork { display: grid; place-items: center; aspect-ratio: 1; border-radius: 16px; overflow: hidden; border: 1px solid var(--card-border); color: var(--accent); background: radial-gradient(circle at 25% 20%, var(--accent2), var(--bg)); box-shadow: var(--shadow); }
+.music-artwork img { width: 100%; height: 100%; object-fit: cover; }
+.music-track-meta { overflow-wrap: anywhere; }
+.music-track-meta h2 { font-size: clamp(1.25rem, 4.5vw, 1.8rem); }
+.music-time > div { display: flex; justify-content: space-between; color: var(--muted); font-size: .78rem; font-variant-numeric: tabular-nums; }
+.music-mini { display: flex; align-items: center; gap: 4px; width: min(calc(100% - 32px), 680px); margin: calc(var(--safe-t) + 10px) auto 0; padding: 2px 8px 2px 13px; border: 1px solid var(--card-border); border-radius: 999px; background: var(--nav-surface); }
+.music-mini-title { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

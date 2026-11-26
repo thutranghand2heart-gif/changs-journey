@@ -5,6 +5,7 @@ import * as db from '../../db/idb';
 import { go, useLive } from '../../ui/core';
 import { DesignButton, DesignEditMode, useComponentDesign } from '../../ui/design';
 import { ArtIcon, JourneyArtwork } from '../../ui/art';
+import { JourneyMiniPlayer } from '../extras/MusicStudio';
 import { seasonalTheme, themeStyle, tokensFor } from '../../lib/themes';
 import { t } from '../../lib/i18n';
 import { BgLayer } from './Background';
@@ -82,6 +83,7 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
             <button type="button" aria-pressed={editing} className="btn small design-mode-toggle"
               onClick={() => setEditing(!editing)}>{editing ? t('Thoát chỉnh thiết kế') : t('Chỉnh thiết kế')}</button>
           </div>}
+          <JourneyMiniPlayer journeyId={id} hide={tab === 'music' || tab === 'wallet' || tab === 'travel-doc'} />
           {children(data)}
         </div>
         <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />

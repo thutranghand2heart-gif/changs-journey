@@ -95,7 +95,7 @@ async function check(journeyId: string | null): Promise<Row[]> {
       ...settings.rotateBackgrounds, ...Object.values(settings.backgrounds).map(item => item?.blobId),
       ...Object.values(settings.sharedArtwork ?? {}).flatMap(asset => Object.values(asset.files)),
       settings.music?.ambience?.blobId,
-      ...(settings.music?.playlists ?? []).flatMap(list => list.tracks.map(track => track.blobId)),
+      ...(settings.music?.playlists ?? []).flatMap(list => [list.coverBlobId, ...list.tracks.map(track => track.blobId)]),
     ];
     for (const id of settingsIds) if (id) referenced.add(id);
     for (const store of ['activities', 'memories', 'storypages', 'food', 'poses', 'postcards', 'capsules'] as const) {

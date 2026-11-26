@@ -77,7 +77,7 @@ export type DesignMap = Record<string, ComponentDesign>;
 export interface DesignPreset { id: ID; name: string; components: DesignMap }
 
 export interface MusicTrack { blobId: ID; label: string }
-export interface MusicPlaylist { id: ID; name: string; tracks: MusicTrack[] }
+export interface MusicPlaylist { id: ID; name: string; tracks: MusicTrack[]; coverBlobId?: ID }
 export interface MusicDesign {
   ambience?: MusicTrack;
   ambienceVolume?: number;

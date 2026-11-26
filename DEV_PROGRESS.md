@@ -14,3 +14,8 @@ Nhánh `develop/v1.4.0`, điểm nối `4079f2e`. Đã kiểm tra toàn bộ dif
 - Canvas lớn, chọn/chạm và kéo trực tiếp, tay nắm hai trục, khóa tỷ lệ, lịch sử hoàn tác/làm lại và thông số trong Nâng cao. Cây ở vị trí cấu hình giữ tỷ lệ artwork mặc định, giữ dạng trang trí xuyên suốt trang và không nhận sự kiện trỏ.
 - Cánh hoa và lá có quỹ đạo xoay, hướng gió và kích thước khác nhau. Hoa phượng có chuyển động từ nụ sang nở. Magical Flight dùng transform cho kích thước/vị trí, sprite bụi sao dùng lại và bộ đệm hạt cố định. Phân giải canvas giảm khi liên tục trễ khung hình. Chế độ tiết kiệm giảm tần suất vẽ và giữ tiến độ thời gian.
 - Node.js 22 typecheck và build đạt. Đo riêng bản tối ưu lần đầu: baseline 16,70/16,70, seasonal 16,70/16,70, flight 16,70/16,80, kết hợp 16,70/16,70 ms và 59,1 FPS (median/p95). Cần đo lặp lại trên bản bàn giao cuối.
+
+## Giai đoạn 3 — Music Studio
+
+- Trình phát có ảnh bìa playlist, tên bài, thời gian, thanh tua khi browser báo có vùng seek và mini player trong chuyến đi. Mini player nằm trong luồng trang và có thể ẩn. Giữ một phần tử audio cho nhạc qua các tab và kênh môi trường riêng.
+- Ảnh bìa dùng blob cục bộ, được tính vào tài nguyên ngoại tuyến và đi cùng playlist khi xuất Share. Typecheck, build và 9 unit test V1.4 đạt. Chờ E2E tương tác cuối.

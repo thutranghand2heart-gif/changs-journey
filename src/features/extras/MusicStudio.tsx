@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { LuMusic2, LuPause, LuPlay, LuX } from 'react-icons/lu';
 import type { MusicDesign, MusicPlaylist, MusicTrack } from '../../db/schema';
 import { readBlob, saveFileAsBlob, updateJourneySettings } from '../../db/repo';
 import { audioMime, nextTrack } from '../../lib/music';
 import { t } from '../../lib/i18n';
 import { uid } from '../../lib/util';
 import { stopAmbience } from '../../art/audio';
-import { Field, PageHeader, pickFiles, useBlobUrl, useToast } from '../../ui/core';
+import { Field, go, PageHeader, pickFiles, useBlobUrl, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 
 type Playback = { journey: string; list: string; track: string; playing: boolean };
@@ -96,6 +97,39 @@ function stopEnvironment() {
 
 const EMPTY: MusicDesign = { playlists: [] };
 
+function usePlayback() {
+  const [playback, setPlayback] = useState(state);
+  useEffect(() => {
+    const update = () => setPlayback(state);
+    listeners.add(update);
+    return () => { listeners.delete(update); };
+  }, []);
+  return playback;
+}
+
+export function JourneyMiniPlayer({ journeyId, hide }: { journeyId: string; hide: boolean }) {
+  const { journey } = useJourney();
+  const playback = usePlayback();
+  const [hiddenFor, setHiddenFor] = useState<string | undefined>(undefined);
+  if (hide || !playback || playback.journey !== journeyId || hiddenFor === playback.track) return null;
+  const list = journey.settings.music?.playlists.find(item => item.id === playback.list);
+  const track = list?.tracks.find(item => item.blobId === playback.track);
+  if (!track) return null;
+  return <aside className="music-mini" aria-label={t('Trình phát thu gọn')}>
+    <button className="link-btn music-mini-title" onClick={() => go(`/j/${journeyId}/music`)}>{track.label}</button>
+    <button className="icon-btn" aria-label={playback.playing ? t('Tạm dừng nhạc') : t('Tiếp tục phát nhạc')} onClick={() => {
+      if (playback.playing) pause(journey.settings.music?.fade);
+      else void audio?.play().catch(() => go(`/j/${journeyId}/music`));
+    }}>{playback.playing ? <LuPause size={17} /> : <LuPlay size={17} />}</button>
+    <button className="icon-btn" aria-label={t('Ẩn trình phát')} onClick={() => setHiddenFor(playback.track)}><LuX size={17} /></button>
+  </aside>;
+}
+
+function formatPosition(seconds: number) {
+  const time = Math.floor(Math.max(0, seconds));
+  return `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`;
+}
+
 export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey } = useJourney();
   const toast = useToast();
@@ -108,15 +142,23 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
     ?? settings.playlists[0];
   const [name, setName] = useState('');
   const [minutes, setMinutes] = useState(15);
-  const [playback, setPlayback] = useState(state);
+  const playback = usePlayback();
+  const { url: artworkUrl } = useBlobUrl(list?.coverBlobId);
+  const [position, setPosition] = useState({ time: 0, duration: 0, seekable: false });
+  useEffect(() => {
+    const element = player();
+    const update = () => setPosition({
+      time: element.currentTime || 0, duration: Number.isFinite(element.duration) ? element.duration : 0,
+      seekable: element.seekable.length > 0,
+    });
+    const events = ['loadedmetadata', 'durationchange', 'progress', 'timeupdate', 'emptied'] as const;
+    for (const event of events) element.addEventListener(event, update);
+    update();
+    return () => { for (const event of events) element.removeEventListener(event, update); };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [environmentActive, setEnvironmentActive] = useState(() => ambienceTrack === settings.ambience?.blobId && !!ambiencePlayer && !ambiencePlayer.paused);
   const { url: preparedAmbience } = useBlobUrl(settings.ambience?.blobId);
-  useEffect(() => {
-    const update = () => setPlayback(state);
-    listeners.add(update);
-    return () => { listeners.delete(update); };
-  }, []);
   const save = (patch: Partial<MusicDesign>) => updateJourneySettings(journey.id, { music: { ...currentSettings.current, ...patch } });
   const replace = (updated: MusicPlaylist) => save({ playlists: settings.playlists.map(item => item.id === updated.id ? updated : item) });
   const playing = playback?.journey === journey.id && playback.list === list?.id && playback.playing;
@@ -142,6 +184,21 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
     }
     void play(Math.max(index, 0));
   };
+
+  async function importCover() {
+    if (!list) return;
+    const [file] = await pickFiles('image/png,image/jpeg,image/webp');
+    if (!file) return;
+    try {
+      if (file.size > 20 * 1024 ** 2) throw new Error();
+      const preview = await createImageBitmap(file);
+      preview.close();
+      const record = await saveFileAsBlob(file, file.name, journey.id);
+      await replace({ ...list, coverBlobId: record.id });
+    } catch {
+      toast(t('Không đọc được ảnh.'));
+    }
+  }
 
   const importTracks = async () => {
     if (!list || busy) return;
@@ -210,7 +267,7 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
     }
   }
 
-  return <div className="page">
+  return <div className="page music-page">
     <PageHeader title={t('Xưởng âm nhạc')} back={`/j/${journey.id}/features`} />
     <div className="stack">
       {!viewOnly && <form className="card stack-s" onSubmit={(event: Event) => {
@@ -224,6 +281,21 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
         <button className="btn">{t('Tạo danh sách phát')}</button>
       </form>}
       {list && <section className="card stack-s">
+        <div className="music-cover-panel">
+          <div className="music-artwork">{artworkUrl ? <img src={artworkUrl} alt="" /> : <LuMusic2 size={46} />}</div>
+          <div className="music-track-meta">
+            <p className="muted small">{list.name}</p>
+            <h2 className="display">{list.tracks[index]?.label ?? t('Chưa chọn bài hát')}</h2>
+            {!viewOnly && <button className="btn small" onClick={importCover}>{t('Đổi ảnh bìa danh sách phát')}</button>}
+          </div>
+        </div>
+        {playback?.journey === journey.id && playback.list === list.id && position.duration > 0 && <div className="music-time">
+          <input type="range" min="0" max={position.duration} step=".1" value={Math.min(position.time, position.duration)}
+            disabled={!position.seekable} aria-label={t('Tiến trình phát')} onChange={(event: any) => {
+              if (audio && audio.seekable.length) audio.currentTime = Number(event.target.value);
+            }} />
+          <div><span>{formatPosition(position.time)}</span><span>{formatPosition(position.duration)}</span></div>
+        </div>}
         <Field label={t('Danh sách phát')}><select value={(viewOnly ? viewPlaylist ?? settings.selected : settings.selected) ?? ''} onChange={(event: any) => {
           const selected = event.target.value || undefined;
           if (viewOnly) setViewPlaylist(selected);
