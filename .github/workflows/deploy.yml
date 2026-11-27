@@ -2,8 +2,13 @@ name: Build & deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/v1.4.0]
   workflow_dispatch:
+    inputs:
+      backup_confirmed:
+        description: Owner confirmed a verified personal backup
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,9 +30,10 @@ jobs:
       - name: Install (exact pinned versions)
         run: npm install --no-audit --no-fund
       - name: Privacy & secrets guard (repository)
-        run: npm run check:repo
+        run: npm run check:repo -- --require-fingerprints
         env:
           PRIVACY_GUARD_KEY: ${{ secrets.PRIVACY_GUARD_KEY }}
+          PRIVACY_GUARD_KEY_VERIFIER: ${{ secrets.PRIVACY_GUARD_KEY_VERIFIER }}
       - name: Type check
         run: npm run typecheck
       - name: Unit tests
@@ -44,14 +50,34 @@ jobs:
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
       - name: Privacy & secrets guard (deployment artifact)
-        run: npm run check:repo -- --dist dist
+        run: npm run check:repo -- --dist dist --require-fingerprints
         env:
           PRIVACY_GUARD_KEY: ${{ secrets.PRIVACY_GUARD_KEY }}
+          PRIVACY_GUARD_KEY_VERIFIER: ${{ secrets.PRIVACY_GUARD_KEY_VERIFIER }}
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+      - name: Release browser checks
+        run: |
+          set -euo pipefail
+          npm run serve &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for attempt in {1..20}; do
+            if curl --fail --silent http://localhost:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://localhost:4173/ > /dev/null
+          npm run e2e
+          npm run e2e:v14
+          TEST_BROWSER=webkit npm run e2e:v14
+          node tests/e2e/fidelity-v14.mjs
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.backup_confirmed
         with:
           path: dist
 
   deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.backup_confirmed
     needs: build
     runs-on: ubuntu-latest
     environment:

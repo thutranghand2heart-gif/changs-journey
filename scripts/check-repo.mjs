@@ -14,6 +14,7 @@ import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from 
 import { join } from 'node:path';
 
 const args = process.argv.slice(2);
+const requireFingerprints = args.includes('--require-fingerprints');
 const distDir = args.includes('--dist') ? args[args.indexOf('--dist') + 1] : null;
 const problems = [];
 const notes = [];
@@ -46,8 +47,24 @@ const zhAddress = /(?<!演示[一-鿿]{0,6})[一-鿿]{1,8}(?:路|街|道|大道)
 // ── fingerprints (layer 4)
 let key = process.env.PRIVACY_GUARD_KEY?.trim();
 if (!key && process.env.PRIVACY_GUARD_KEY_FILE && existsSync(process.env.PRIVACY_GUARD_KEY_FILE)) key = readFileSync(process.env.PRIVACY_GUARD_KEY_FILE, 'utf8').trim();
-const fp = existsSync('privacy-fingerprints.json') ? JSON.parse(readFileSync('privacy-fingerprints.json', 'utf8')) : null;
-const fpSet = fp ? new Set(fp.hmacs) : null;
+const manifest = existsSync('privacy-fingerprints.json') ? readFileSync('privacy-fingerprints.json', 'utf8').replace(/\r\n/g, '\n') : null;
+const fp = manifest ? JSON.parse(manifest) : null;
+const fingerprintDataPresent = Array.isArray(fp?.lengths) && fp.lengths.length > 0 &&
+  fp.lengths.every((length) => Number.isSafeInteger(length) && length > 0) &&
+  Array.isArray(fp?.hmacs) && fp.hmacs.length > 0 &&
+  fp.hmacs.every((digest) => typeof digest === 'string' && /^[a-f0-9]{64}$/.test(digest));
+const keyVerifier = process.env.PRIVACY_GUARD_KEY_VERIFIER?.trim();
+const expectedVerifier = key && createHash('sha256')
+  .update('chang-privacy-guard-key-verifier-v1\0' + key + '\0' + manifest, 'utf8').digest('hex');
+const verifierMatches = Boolean(keyVerifier && keyVerifier === expectedVerifier);
+const fingerprintBlocker = !key ? 'PRIVACY_GUARD_KEY secret not set'
+  : !fingerprintDataPresent ? 'privacy-fingerprints.json missing or invalid'
+  : !keyVerifier ? 'PRIVACY_GUARD_KEY_VERIFIER secret not set'
+  : !verifierMatches ? 'Privacy Guard key verifier does not match'
+  : null;
+const fingerprintsVerified = fingerprintBlocker === null;
+const scanFingerprints = Boolean(key && fingerprintDataPresent);
+const fpSet = fingerprintDataPresent ? new Set(fp.hmacs) : null;
 const fingerprintHit = (text) => {
   for (const L of fp.lengths) for (let i = 0; i + L <= text.length; i++) if (fpSet.has(createHash('sha256').update(key + '\0' + text.slice(i, i + L), 'utf8').digest('hex'))) return i;
   return -1;
@@ -69,7 +86,7 @@ for (const f of files) {
   if (/"format"\s*:\s*"chang-journey-import"/.test(text) && !allowedImportFile.test(rel)) problems.push(`${rel}: contains a journey import file`);
   const addr = text.match(zhAddress);
   if (addr && !/^tests\/fixtures\/demo/.test(rel)) problems.push(`${rel}: contains a Chinese street address (${addr[0].length} chars) — keep real addresses in your private journey file`);
-  if (key && fp) {
+  if (scanFingerprints) {
     const at = fingerprintHit(text);
     if (at >= 0) problems.push(`${rel}: contains private itinerary text (offset ${at}) — move it to the private journey file`);
   }
@@ -84,17 +101,20 @@ if (distDir) {
   if (!distFiles.length) problems.push(`${distDir}: build output missing`);
 }
 
-if (!key) notes.push('Private itinerary fingerprint check SKIPPED (no PRIVACY_GUARD_KEY). Other layers ran.');
+if (!fingerprintsVerified) {
+  notes.push(`Private itinerary fingerprint coverage unverified (${fingerprintBlocker}). Other layers ran.`);
+  if (requireFingerprints) problems.push(`Release requires the private itinerary fingerprint check: ${fingerprintBlocker}`);
+}
 else notes.push(`Private itinerary fingerprint check ran (${fp?.hmacs.length ?? 0} fingerprints).`);
 for (const n of notes) console.log('ℹ︎', n);
 if (problems.length) {
   console.error('Privacy/secret check FAILED:\n' + problems.map((p) => '  ✘ ' + p).join('\n'));
   process.exit(1);
 }
-const verdict = key ? 'FULL (all layers, incl. private fingerprints)' : 'PARTIAL — private itinerary fingerprint layer skipped: PRIVACY_GUARD_KEY secret not set';
+const verdict = fingerprintsVerified ? 'FULL (all layers, incl. private fingerprints)' : `PARTIAL — private itinerary fingerprint layer unverified: ${fingerprintBlocker}`;
 console.log(`Privacy/secret check passed (${repoFiles.length} repo files${distDir ? ` + ${distFiles.length} build files` : ''}). Coverage: ${verdict}.`);
 if (process.env.GITHUB_ACTIONS) {
   // never claim full verification when a layer was skipped: visible warning + job summary on GitHub
-  if (!key) console.log('::warning title=Privacy guard partial::Private itinerary fingerprint layer skipped (secret PRIVACY_GUARD_KEY not set). Other layers passed.');
+  if (!fingerprintsVerified) console.log(`::warning title=Privacy guard partial::Private itinerary fingerprint layer unverified (${fingerprintBlocker}). Other layers passed.`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### Privacy guard${distDir ? ' (build)' : ' (repository)'}\n- Result: passed\n- Coverage: ${verdict}\n`);
 }
