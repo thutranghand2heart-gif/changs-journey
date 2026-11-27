@@ -9,6 +9,7 @@ import test from 'node:test';
 test('release guard requires a verified key and rejects matching private text', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'changs-guard-test-'));
   const check = resolve('scripts/check-repo.mjs');
+  const rotate = resolve('scripts/rotate-privacy-fingerprints.mjs');
   const verify = resolve('scripts/verify-privacy-key.mjs');
   const key = 'synthetic guard test key';
   const marker = 'fixture content held outside the repository';
@@ -35,6 +36,21 @@ test('release guard requires a verified key and rejects matching private text', 
     assert.match(run(check, strict, key, verifier).stdout, /FULL/);
     writeFileSync(join(cwd, 'unsafe.txt'), marker);
     assert.match(run(check, strict, key, verifier).stderr, /contains private itinerary text/);
+    const newKey = 'a'.repeat(64);
+    writeFileSync(source, JSON.stringify(['wrong length']));
+    assert.equal(run(rotate, [source], newKey).status, 1);
+    writeFileSync(source, '\uFEFF' + JSON.stringify([marker, marker]));
+    const rotated = run(rotate, [source], newKey);
+    assert.equal(rotated.status, 0, rotated.stderr);
+    assert.ok(!rotated.stdout.includes(marker));
+    writeFileSync(join(cwd, 'privacy-fingerprints.json'), rotated.stdout);
+    assert.equal(run(check, strict, newKey, verifier).status, 1);
+    const newVerifier = run(verify, [source], newKey);
+    assert.equal(newVerifier.status, 0, newVerifier.stderr);
+    assert.match(run(check, strict, newKey, newVerifier.stdout.trim()).stderr, /contains private itinerary text/);
+    rmSync(join(cwd, 'unsafe.txt'));
+    assert.match(run(check, strict, newKey, newVerifier.stdout.trim()).stdout, /FULL/);
+
   } finally {
     rmSync(cwd, { recursive: true, force: true });
     rmSync(source, { force: true });

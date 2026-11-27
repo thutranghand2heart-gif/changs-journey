@@ -12,7 +12,7 @@ if (!source || !key) {
 try {
   const manifest = readFileSync('privacy-fingerprints.json', 'utf8').replace(/\r\n/g, '\n');
   const { hmacs } = JSON.parse(manifest);
-  const strings = JSON.parse(readFileSync(source, 'utf8'));
+  const strings = JSON.parse(readFileSync(source, 'utf8').replace(/^\uFEFF/, ''));
   if (!Array.isArray(strings) || !strings.every(value => typeof value === 'string') ||
       !Array.isArray(hmacs) || !hmacs.length) throw new Error();
   const known = new Set(strings.map(value => createHash('sha256').update(key + '\0' + value, 'utf8').digest('hex')));
