@@ -119,6 +119,35 @@ try {
   assert.equal(await p.locator('.sleigh-countdown img').evaluate(img => img.style.opacity), '0.95');
   console.log('✔ Tree pointer edits, sticker, and mixed seasonal effects');
 
+  if (process.env.TEST_BROWSER !== 'webkit') {
+    await route(p, origin, tripPath + '/appearance');
+    const studio = p.locator('#component-studio');
+    const sample = studio.locator('.design-sample');
+    await sample.click();
+    await sample.scrollIntoViewIfNeeded();
+    const box = await sample.boundingBox();
+    assert.ok(box);
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 2);
+    const cdp = await sender.newCDPSession(p);
+    const points = span => [{ id: 1, x: x - span, y }, { id: 2, x: x + span, y }];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(12) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(24) });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await cdp.detach();
+    const width = studio.locator('input[type="number"]').first();
+    await studio.locator('summary').click();
+    assert.equal(await width.inputValue(), '72');
+    await studio.getByRole('button', { name: 'Hoàn tác', exact: true }).click();
+    assert.equal(await width.inputValue(), '');
+    await studio.getByRole('button', { name: 'Làm lại', exact: true }).click();
+    assert.equal(await width.inputValue(), '72');
+    await studio.getByRole('button', { name: 'Lưu', exact: true }).click();
+    await studio.locator('.design-handles').waitFor({ state: 'hidden' });
+    assert.equal((await dbRows(p, 'journeys'))[0].settings.componentOverrides.documents.width, 72);
+    console.log('✔ Two-finger pinch, undo, redo and durable component sizing');
+  }
+
   await route(p, origin, tripPath + '/music');
   await p.getByLabel('Tên danh sách phát').fill('Synthetic playlist');
   await p.getByRole('button', { name: 'Tạo danh sách phát' }).click();
@@ -270,18 +299,26 @@ try {
     const oldActivities = await dbRows(before, 'activities');
     await before.evaluate(() => navigator.serviceWorker.ready.then(() => null));
     await before.waitForFunction(() => !!navigator.serviceWorker.controller);
-    deploy('dist');
-    await before.evaluate(async () => {
-      const registration = await navigator.serviceWorker.getRegistration();
-      const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
-      await registration.update();
-      await changed;
-    });
-    await before.reload();
+    const updateDeployment = async dir => {
+      deploy(dir);
+      await before.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        const changed = new Promise(resolve => navigator.serviceWorker.addEventListener('controllerchange', resolve, { once: true }));
+        await registration.update();
+        await changed;
+      });
+      await before.reload();
+    };
+    await updateDeployment('dist');
     assert.match(await before.locator('html').getAttribute('data-app-version'), /^1\.4\.0/);
     assert.deepEqual(await dbRows(before, 'journeys'), oldRows);
     assert.deepEqual(await dbRows(before, 'activities'), oldActivities);
     console.log(`✔ ${oldVersion} → V1.4 service worker upgrade preserved IndexedDB records`);
+    await updateDeployment(process.env.OLD_DIST);
+    assert.equal(await before.locator('html').getAttribute('data-app-version'), oldVersion);
+    assert.deepEqual(await dbRows(before, 'journeys'), oldRows);
+    assert.deepEqual(await dbRows(before, 'activities'), oldActivities);
+    console.log(`✔ Service worker rollback to ${oldVersion} preserved IndexedDB records`);
   }
   assert.deepEqual(errors, []);
 } finally {

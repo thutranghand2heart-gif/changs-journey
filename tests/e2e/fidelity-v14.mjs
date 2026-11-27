@@ -120,9 +120,9 @@ try {
     await b.getByTestId('storybook-skip').click();
     await b.getByTestId('story-thumb').first().waitFor();
     assert.equal(await b.getByTestId('story-add').count() > 0, mode === 'editable');
-    await route(b, trip + (mode === 'view' ? '/features' : '/postcards'));
+    await route(b, trip + '/postcards');
+    await b.locator('.postcards .postcard-img').first().waitFor();
     if (mode === 'view') await b.getByText('Synthetic postcard',{exact:true}).first().waitFor();
-    else await b.locator('.postcards .postcard-img').first().waitFor();
     console.log('✔',mode,'palette, artwork, tree, slider, tabs, music cover, Journey, Pose, Storybook, Memory, Gallery, Keepsakes, Food, Postcards, Time Capsule');
   }
   assert.deepEqual(errors, []);

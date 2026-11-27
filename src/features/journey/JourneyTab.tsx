@@ -22,7 +22,7 @@ export function JourneyTab({ dayId, viewOnly = false }: { dayId?: string; viewOn
   const [delDay, setDelDay] = useState<Day | null>(null);
   if (dayId) {
     const d = days.find((x) => x.id === dayId);
-    if (d) return <DayView day={d} />;
+    if (d) return <DayView key={d.id} day={d} viewOnly={viewOnly} />;
   }
   const addDay = async () => {
     const last = days[days.length - 1];
@@ -69,7 +69,7 @@ export function JourneyTab({ dayId, viewOnly = false }: { dayId?: string; viewOn
   );
 }
 
-function DayView({ day }: { day: Day }) {
+function DayView({ day, viewOnly }: { day: Day; viewOnly: boolean }) {
   const { journey: j, activities, places } = useJourney();
   const ct = useCt();
   const acts = activities.filter((a) => a.dayId === day.id);
@@ -94,7 +94,7 @@ function DayView({ day }: { day: Day }) {
         title={<span className="display">{t('Ngày {0}', day.index)}: <Tx s="days" r={day} f="title" /></span>}
         sub={`${fmtDateVi(day.date)}${day.subtitle ? ' · ' + ct('days', day, 'subtitle').replace(/^[^·]*·\s*/, '') : ''}`}
         back={`/j/${j.id}/journey`}
-        right={<button className="icon-btn" aria-label={t('Sửa ngày')} onClick={() => setEditDay(true)}><LuPencil size={18} /></button>}
+        right={!viewOnly && <button className="icon-btn" aria-label={t('Sửa ngày')} onClick={() => setEditDay(true)}><LuPencil size={18} /></button>}
       />
       {day.notes && <p className="glass-card small">📝 <Tx s="days" r={day} f="notes" /></p>}
 
@@ -103,15 +103,15 @@ function DayView({ day }: { day: Day }) {
           <p className="display big-quote">{t('Một ngày của riêng mình.')}</p>
           <p className="muted">{t('Không có lịch trình, không nhắc nhở, không gợi ý. Hôm nay hoàn toàn thuộc về bạn.')}</p>
           {acts.length > 0 && <p className="muted small">{t('Bạn đã tự thêm')}{' '}{acts.length} {' '}{t('ghi chú cho ngày này.')}</p>}
-          <div className="row gap-s wrap">
+          {!viewOnly && <div className="row gap-s wrap">
             <button className="btn small" onClick={() => go(`/j/${j.id}/memories/new?day=${day.id}&private=1`)}><LuLock size={14} /> {' '}{t('Viết nhật ký riêng tư')}</button>
             <button className="btn small ghost" onClick={() => setAdding(true)}><LuPlus size={14} /> {' '}{t('Tự thêm một ghi chú')}</button>
-          </div>
+          </div>}
           {acts.length > 0 && <Timeline acts={acts} onOpen={setOpen} placeName={(id) => { const p = places.find((x) => x.id === id); return p ? ct('places', p, 'name') : undefined; }} />}
         </div>
       ) : (
         <>
-          {acts.length > 1 && (
+          {!viewOnly && acts.length > 1 && (
             <div className="row gap-s wrap">
               <button className={`btn small ${reorder ? 'primary' : 'ghost'}`} data-testid="reorder-toggle" onClick={() => setReorder(!reorder)}><LuArrowUpDown size={14} /> {' '}{reorder ? t('Xong') : t('Sắp xếp')}</button>
               {reorder && <button className="btn small ghost" onClick={sortByTime}><LuClock size={14} /> {' '}{t('Sắp theo giờ')}</button>}
@@ -119,12 +119,12 @@ function DayView({ day }: { day: Day }) {
           )}
           <Timeline acts={acts} reorder={reorder} onMove={move} onOpen={(id) => !reorder && setOpen(id)} placeName={(id) => { const p = places.find((x) => x.id === id); return p ? ct('places', p, 'name') : undefined; }} />
           {!acts.length && <p className="muted center">{t('Chưa có hoạt động.')}</p>}
-          <button className="btn" onClick={() => setAdding(true)}><LuPlus /> {' '}{t('Thêm hoạt động')}</button>
+          {!viewOnly && <button className="btn" onClick={() => setAdding(true)}><LuPlus /> {' '}{t('Thêm hoạt động')}</button>}
         </>
       )}
-      {act && <ActivitySheet a={act} onClose={() => setOpen(null)} />}
-      {adding && <ActivityEditor day={day} onClose={() => setAdding(false)} />}
-      {editDay && <DayEditor day={day} onClose={() => setEditDay(false)} />}
+      {act && <ActivitySheet a={act} viewOnly={viewOnly} onClose={() => setOpen(null)} />}
+      {!viewOnly && adding && <ActivityEditor day={day} onClose={() => setAdding(false)} />}
+      {!viewOnly && editDay && <DayEditor day={day} onClose={() => setEditDay(false)} />}
     </div>
   );
 }

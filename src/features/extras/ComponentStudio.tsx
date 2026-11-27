@@ -150,37 +150,63 @@ export function ComponentStudio() {
     return () => cancelAnimationFrame(frame);
   }, [requested, journey.id]);
 
-  const drag = useRef<{ draft: ComponentDesign; x: number; y: number } | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const drag = useRef<{ draft: ComponentDesign; x: number; y: number; span?: number } | null>(null);
+  const latest = useRef(draft);
+  latest.current = draft;
+  const clamp = (value: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, value)));
+  const point = (event: PointerEvent) => ({ x: event.clientX, y: event.clientY });
+  const distance = () => {
+    const [a, b] = [...pointers.current.values()];
+    return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+  };
+  const setGestureDraft = (next: ComponentDesign) => {
+    latest.current = next;
+    setDraft(next);
+  };
+  const finishGesture = (event: PointerEvent) => {
+    if (!pointers.current.delete(event.pointerId)) return;
+    const [remaining] = pointers.current.values();
+    drag.current = remaining && latest.current ? { ...remaining, draft: latest.current } : null;
+  };
+  const scaleBy = (design: ComponentDesign, factor: number) => {
+    const width = design.width ?? 36, height = design.height ?? 36;
+    const safeFactor = Math.max(12 / Math.min(width, height), Math.min(90 / Math.max(width, height), factor));
+    return { width: clamp(width * safeFactor, 12, 90), height: clamp(height * safeFactor, 12, 90) };
+  };
   const gesture = (resize: false | 'both' | 'width' | 'height') => ({
     onPointerDown: (event: PointerEvent) => {
-      if (!draft) return;
+      const current = latest.current;
+      const count = pointers.current.size;
+      if (!current || count >= 2 || (count > 0 && (resize || event.pointerType !== 'touch'))) return;
       (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-      drag.current = { draft, x: event.clientX, y: event.clientY };
-      remember(draft);
+      pointers.current.set(event.pointerId, point(event));
+      drag.current = { ...point(event), draft: current, span: distance() };
+      if (!count) remember(current);
     },
     onPointerMove: (event: PointerEvent) => {
       const start = drag.current;
-      if (!start) return;
-      const dx = event.clientX - start.x, dy = event.clientY - start.y;
+      if (!start || !pointers.current.has(event.pointerId)) return;
+      pointers.current.set(event.pointerId, point(event));
       const prior = start.draft;
-      const limit = (value: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, value)));
+      if (pointers.current.size === 2) {
+        if (start.span && start.span > 2) setGestureDraft({ ...prior, ...scaleBy(prior, distance() / start.span) });
+        return;
+      }
+      const dx = event.clientX - start.x, dy = event.clientY - start.y;
       if (!resize) {
-        setDraft({ ...prior, x: limit((prior.x ?? 0) + dx, -20, 20), y: limit((prior.y ?? 0) + dy, -20, 20) });
+        setGestureDraft({ ...prior, x: clamp((prior.x ?? 0) + dx, -20, 20), y: clamp((prior.y ?? 0) + dy, -20, 20) });
         return;
       }
       const oldWidth = prior.width ?? 36, oldHeight = prior.height ?? 36;
-      let width = resize === 'height' ? oldWidth : limit(oldWidth + dx, 12, 90);
-      let height = resize === 'width' ? oldHeight : limit(oldHeight + dy, 12, 90);
-      if (prior.lockRatio) {
-        const factor = resize === 'height' ? height / oldHeight : width / oldWidth;
-        const safeFactor = Math.max(12 / Math.min(oldWidth, oldHeight), Math.min(90 / Math.max(oldWidth, oldHeight), factor));
-        width = limit(oldWidth * safeFactor, 12, 90);
-        height = limit(oldHeight * safeFactor, 12, 90);
-      }
-      setDraft({ ...prior, width, height });
+      const width = resize === 'height' ? oldWidth : clamp(oldWidth + dx, 12, 90);
+      const height = resize === 'width' ? oldHeight : clamp(oldHeight + dy, 12, 90);
+      const size = prior.lockRatio ? scaleBy(prior, resize === 'height' ? height / oldHeight : width / oldWidth) : { width, height };
+      setGestureDraft({ ...prior, ...size });
     },
-    onPointerUp: () => { drag.current = null; },
-    onPointerCancel: () => { drag.current = null; },
+    onPointerUp: finishGesture,
+    onPointerCancel: finishGesture,
+    onLostPointerCapture: finishGesture,
   });
 
   const numbers = [

@@ -35,3 +35,10 @@ Nhánh `develop/v1.4.0`, điểm nối `4079f2e`. Đã kiểm tra toàn bộ dif
 - Bản dựng giữ dev.3. Tiếp tục cần kiểm chứng iPhone thật, pinch hai ngón, chỉnh tại chỗ tất cả thành phần đặc thù và đối chiếu pixel các màn hình Share còn dùng giao diện đọc riêng.
 
 - Hồi quy Chromium hiện có 79/79; V1.4 và WebKit Linux đạt. Đã bổ sung nhãn Nâng cao còn thiếu và chạy lại 45/45 unit test. Privacy Guard kiểm tra repo và dist đạt ở các lớp khả dụng, trạng thái PARTIAL do chưa có khóa.
+
+## Tiếp tục từ f28c8e3 — bản thử nghiệm 1.4.0-test.1
+
+- E2E mặc định chạy trình duyệt do Playwright quản lý. Có thể đặt CHROME hoặc WEBKIT_EXECUTABLE khi cần executable riêng. Chromium Linux đã kiểm chứng mặc định, Windows và macOS chưa chạy trong phiên này.
+- Bổ sung pinch hai ngón trên canvas. Chromium kiểm chứng kích thước, hoàn tác, làm lại và lưu. Journey và Postcards dùng giao diện gốc khi Chỉ xem. Ma trận Share chạy hai chế độ với BrowserContext độc lập.
+- Privacy Guard kiểm tra khóa và verifier trước khi cho xuất bản. Thiếu khóa thật hiện trả PARTIAL ở máy phát triển và chặn CI phát hành. Workflow Pages yêu cầu chạy thủ công trên main với xác nhận đã sao lưu.
+- GitHub có nhánh test/codex-write-access. Dry-run push nhánh phát triển thành công. Bản thử nghiệm vẫn ở workspace, GitHub Pages chưa cập nhật.

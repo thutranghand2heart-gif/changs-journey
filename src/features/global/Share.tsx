@@ -174,6 +174,7 @@ export function SharedJourney({ tab, detail }: { tab?: string; detail?: string }
         <button onClick={() => go(`${base}/memories/gallery`)}>{t('Gallery')}</button>
         <button onClick={() => go(`${base}/memories/keepsakes`)}>{t('Keepsakes')}</button>
         <button onClick={() => go(`${base}/food`)}>{t('Food Passport')}</button>
+        <button onClick={() => go(`${base}/postcards`)}>{t('Bưu thiếp')}</button>
         <button onClick={() => go(`${base}/capsules`)}>{t('Hộp thời gian')}</button>
       </div>
       {journey.settings.countdownStickerBlobId && <button className="btn" onClick={() => go(`${base}/magic`)}>{t('Chuyến bay kỳ diệu của Chang')}</button>}

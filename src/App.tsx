@@ -131,7 +131,8 @@ function Router() {
 function ViewOnlyRoute({ tab, detail }: { tab?: string; detail?: string }) {
   if (!tab) return <JourneyHome viewOnly />;
   if (tab === 'music') return <MusicStudio viewOnly />;
-  if (tab === 'journey' && !detail) return <JourneyTab viewOnly />;
+  if (tab === 'journey') return <JourneyTab dayId={detail} viewOnly />;
+  if (tab === 'postcards') return <PostcardStudio viewOnly />;
   if (tab === 'pose') return <PoseTab viewOnly />;
   if (tab === 'storybook') return <StorybookPage viewOnly />;
   if (tab === 'memories') {

@@ -16,11 +16,11 @@ import { useApp } from '../../ui/app-context';
 import { tokensFor } from '../../lib/themes';
 import { t, tr } from '../../lib/i18n';
 import { ArtImg, useArtwork } from '../../ui/art';
-import { LayerEditor, newTextLayer, type Layer } from '../../ui/LayerEditor';
+import { LayerEditor, LayerPreview, newTextLayer, type Layer } from '../../ui/LayerEditor';
 import { Tx } from '../../ui/contentTx';
 
 // ───────── Postcard Studio
-export function PostcardStudio() {
+export function PostcardStudio({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j } = useJourney();
   const toast = useToast();
   const cards = useStore<Postcard>('postcards', j.id);
@@ -88,23 +88,23 @@ export function PostcardStudio() {
   return (
     <div className="page">
       <PageHeader title={<FeatureDesignTitle target="library:postcards" label={t('Christmas Postcard Studio')} />} back={`/j/${j.id}/memories`} />
-      <p className="muted small">{t('Chọn một ảnh từ kỷ niệm (không riêng tư) hoặc tải ảnh mới.')}</p>
+      {!viewOnly && <><p className="muted small">{t('Chọn một ảnh từ kỷ niệm (không riêng tư) hoặc tải ảnh mới.')}</p>
       <div className="thumb-row">
         {photos.map((id) => <button key={id} className={`thumb-btn ${photo === id ? 'on' : ''}`} onClick={() => setPhoto(id)}><BlobImg id={id} className="thumb" /></button>)}
         <button className="btn small" onClick={async () => { const [f] = await pickFiles('image/*'); if (f) setPhoto((await saveFileAsBlob(f, f.name, j.id)).id); }}><LuPlus /> {' '}{t('Ảnh')}</button>
       </div>
       <Field label={t('Lời nhắn')}><textarea rows={3} value={msg} onChange={(e: any) => setMsg(e.target.value)} /></Field>
       <button className="btn primary" disabled={!url || busy} onClick={render}>{busy ? t('Đang vẽ…') : t('Tạo bưu thiếp')}</button>
-      <TemplatePostcards photos={photos} cards={cards} />
+      <TemplatePostcards photos={photos} cards={cards} /></>}
       <h3 className="section-title">{t('Bưu thiếp của bạn')}</h3>
       <div className="postcards">
-        {cards.map((c) => (c.templateId ? <TemplateCardItem key={c.id} c={c} /> : c.blobId ? <PostcardItem key={c.id} c={c} /> : null))}
+        {cards.map((c) => (c.templateId ? <TemplateCardItem key={c.id} c={c} viewOnly={viewOnly} /> : c.blobId ? <PostcardItem key={c.id} c={c} viewOnly={viewOnly} /> : null))}
         {!cards.length && <p className="muted">{t('Chưa có bưu thiếp.')}</p>}
       </div>
     </div>
   );
 }
-function PostcardItem({ c }: { c: Postcard }) {
+function PostcardItem({ c, viewOnly }: { c: Postcard; viewOnly: boolean }) {
   const toast = useToast();
   const [del, setDel] = useState(false);
   const share = async () => {
@@ -118,10 +118,11 @@ function PostcardItem({ c }: { c: Postcard }) {
   return (
     <figure className="postcard">
       <BlobImg id={c.blobId!} className="postcard-img" />
-      <div className="row gap-s">
+      {viewOnly && c.message && <figcaption>{c.message}</figcaption>}
+      {!viewOnly && <div className="row gap-s">
         <button className="btn small" onClick={share}><LuShare2 size={14} /> {' '}{t('Chia sẻ / lưu')}</button>
         <button className="btn small ghost danger" onClick={() => setDel(true)}>{t('Xóa')}</button>
-      </div>
+      </div>}
       <Confirm open={del} danger title={t('Xóa bưu thiếp?')} body="" onConfirm={async () => (await db.del('blobs', c.blobId!), await db.del('postcards', c.id))} onClose={() => setDel(false)} />
     </figure>
   );
@@ -189,16 +190,20 @@ function PostcardEditor({ c, photos, onClose }: { c: Postcard; photos: string[];
     </Sheet>
   );
 }
-function TemplateCardItem({ c }: { c: Postcard }) {
+function TemplateCardItem({ c, viewOnly }: { c: Postcard; viewOnly: boolean }) {
+  const art = useArtwork();
+  const asset = art.assets[c.templateId!];
   const [del, setDel] = useState(false);
   return (
     <figure className="postcard">
-      <ArtImg id={c.templateId!} v="thumb" className="postcard-img" />
+      {viewOnly
+        ? <LayerPreview bg={{ assetId: c.templateId, aspect: asset ? asset.height / asset.width : 2 / 3 }} layers={c.layers ?? []} />
+        : <ArtImg id={c.templateId!} v="thumb" className="postcard-img" />}
       <figcaption className="xsmall muted">{(c.message || c.layers?.find((l) => l.kind === 'text' && l.text?.trim())?.text || '').slice(0, 60) || t('Bản nháp')}</figcaption>
-      <div className="row gap-s">
+      {!viewOnly && <div className="row gap-s">
         <button className="btn small" onClick={() => dispatchEvent(new CustomEvent('pc-edit', { detail: c.id }))}>{t('Mở / sửa')}</button>
         <button className="btn small ghost danger" onClick={() => setDel(true)}>{t('Xóa')}</button>
-      </div>
+      </div>}
       <Confirm open={del} danger title={t('Xóa bưu thiếp?')} body="" onConfirm={async () => void (await db.del('postcards', c.id))} onClose={() => setDel(false)} />
     </figure>
   );

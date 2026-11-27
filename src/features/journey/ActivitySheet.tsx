@@ -13,7 +13,7 @@ import { t } from '../../lib/i18n';
 import { OriginalToggle, Tx } from '../../ui/contentTx';
 import { PlaceEditor } from './PlaceEditor';
 
-export function ActivitySheet({ a, onClose }: { a: Activity; onClose: () => void }) {
+export function ActivitySheet({ a, onClose, viewOnly = false }: { a: Activity; viewOnly?: boolean; onClose: () => void }) {
   const { journey: j, places, days } = useJourney();
   const toast = useToast();
   const poses = useStore<Pose>('poses', j.id).filter((p) => a.poseIds.includes(p.id));
@@ -39,15 +39,15 @@ export function ActivitySheet({ a, onClose }: { a: Activity; onClose: () => void
     }
   };
 
-  if (editing) return <ActivityEditor day={day} a={a} onClose={() => setEditing(false)} />;
-  if (editPlace && place) return <PlaceEditor place={place} onClose={() => setEditPlace(false)} />;
+  if (!viewOnly && editing) return <ActivityEditor day={day} a={a} onClose={() => setEditing(false)} />;
+  if (!viewOnly && editPlace && place) return <PlaceEditor place={place} onClose={() => setEditPlace(false)} />;
   return (
     <Sheet open onClose={onClose} title={<Tx s="activities" r={a} f="title" />}>
       <div className="stack act-detail">
         <div className="act-time">
           {a.start ? <b>{a.approxTime ? t('Khoảng ') : ''}{a.start}{a.end ? ` – ${a.end}` : ''}</b> : <span>{t('Thời gian linh hoạt')}</span>}
           <span className="tz-badge">{t(a.timeZoneLabel ?? a.timeZone)}</span>
-          <button className="icon-btn" aria-label={t('Sửa giờ & địa điểm')} data-testid="act-edit-top" onClick={() => setEditing(true)}><LuPencil size={16} /></button>
+          {!viewOnly && <button className="icon-btn" aria-label={t('Sửa giờ & địa điểm')} data-testid="act-edit-top" onClick={() => setEditing(true)}><LuPencil size={16} /></button>}
         </div>
         <div className="row gap-s wrap">
           <span className={`status-pill s-${a.status}`}>{t(STATUS_LABEL[a.status])}</span>
@@ -78,7 +78,7 @@ export function ActivitySheet({ a, onClose }: { a: Activity; onClose: () => void
               <a className="btn small" href={amapUrl(place)} target="_blank" rel="noopener noreferrer"><LuNavigation size={14} /> {' '}{t('Mở Amap 高德')}</a>
               <a className="btn small ghost" href={appleMapsUrl(place)} target="_blank" rel="noopener noreferrer">{t('Apple Maps')}</a>
               <button className="btn small ghost" onClick={() => go(`/j/${j.id}/map?p=${place.id}`)}>{t('Xem trên Map')}</button>
-              <button className="btn small ghost" data-testid="place-edit" onClick={() => setEditPlace(true)}><LuPencil size={14} /> {' '}{t('Sửa địa điểm')}</button>
+              {!viewOnly && <button className="btn small ghost" data-testid="place-edit" onClick={() => setEditPlace(true)}><LuPencil size={14} /> {' '}{t('Sửa địa điểm')}</button>}
             </div>
             <p className="muted xsmall">{t('Dẫn đường cần Internet và ứng dụng/dịch vụ bên ngoài.')}</p>
           </div>
@@ -116,9 +116,9 @@ export function ActivitySheet({ a, onClose }: { a: Activity; onClose: () => void
         <div className="card">
           <h4>{t('Ảnh')}</h4>
           <div className="thumb-row">{a.photoBlobIds.map((id) => <BlobImg key={id} id={id} className="thumb" />)}</div>
-          <button className="btn small" onClick={addPhotos}><LuImage size={14} /> {' '}{t('Thêm ảnh')}</button>
+          {!viewOnly && <button className="btn small" onClick={addPhotos}><LuImage size={14} /> {' '}{t('Thêm ảnh')}</button>}
         </div>
-        <div className="row gap-s wrap">
+        {!viewOnly && <div className="row gap-s wrap">
           {a.status !== 'completed' ? (
             <button className="btn small" onClick={async () => (await db.put('activities', { ...a, status: 'completed' }), toast(t('Đã đánh dấu hoàn thành')))}><LuCheck size={14} /> {' '}{t('Đánh dấu đã xong')}</button>
           ) : (
@@ -126,7 +126,7 @@ export function ActivitySheet({ a, onClose }: { a: Activity; onClose: () => void
           )}
           <button className="btn small ghost" onClick={() => go(`/j/${j.id}/memories/new?day=${a.dayId}`)}><LuCamera size={14} /> {' '}{t('Viết kỷ niệm')}</button>
           <button className="btn small ghost" onClick={() => setEditing(true)}><LuPencil size={14} /> {' '}{t('Sửa giờ & địa điểm')}</button>
-        </div>
+        </div>}
       </div>
     </Sheet>
   );
