@@ -64,15 +64,18 @@ try {
   await importDemo(p);
   const tripPath = '/j/demo-journey';
   await p.getByRole('button', { name: 'Chỉnh thiết kế', exact: true }).click();
-  for (const [path, target] of [
+  const targets = [
     ['map', 'tab-map'], ['wallet', 'tab-wallet'], ['budget', 'library:budget'],
     ['travel-doc', 'library:travel-doc'], ['emergency', 'library:emergency'],
     ['music', 'library:music'], ['features', 'library'], ['frames', 'library:frames'],
-    ['magic', 'advent'], ['magic', 'snow-globe'], ['backup', 'library:/backup'],
+    ['magic', ['advent', 'snow-globe']], ['backup', 'library:/backup'],
     ['vault', 'library:/vault'], ['offline', 'library:/offline'],
-  ]) {
+  ];
+  for (const [path, target] of targets) {
     await route(p, origin, tripPath + '/' + path);
-    await p.locator(`[data-design-target="${target}"] .design-pencil`).waitFor();
+    for (const key of [target].flat()) {
+      await p.locator(`[data-design-target="${key}"] .design-pencil`).waitFor();
+    }
   }
   await p.locator('[data-design-target="library:/offline"] .design-pencil').click();
   await p.locator('#component-studio select').nth(1).waitFor();
