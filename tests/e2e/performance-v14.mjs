@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const base = process.env.BASE ?? 'http://localhost:4173/';
 const fixture = 'tests/fixtures/demo-journey.changjourney.json';
 const cases = [['baseline', false, false], ['seasonal', true, false], ['flight', false, true], ['combined', true, true]];

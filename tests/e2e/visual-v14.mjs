@@ -5,7 +5,7 @@ const base = process.env.BASE ?? 'http://localhost:4173/';
 const output = process.env.VISUAL_OUTPUT;
 if (!output) throw new Error('Set VISUAL_OUTPUT to a directory outside the repository.');
 mkdirSync(output, { recursive: true });
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const options = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'vi-VN' };
 const context = await browser.newContext({ ...options, ...(process.env.RECORD_VIDEO ? { recordVideo: { dir: output, size: { width: 390, height: 844 } } } : {}) });
 const page = await context.newPage();

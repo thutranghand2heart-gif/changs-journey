@@ -40,7 +40,7 @@ async function makePack(path) {
   writeFileSync(path, await z.generateAsync({ type: 'nodebuffer' }));
 }
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'vi-VN' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));

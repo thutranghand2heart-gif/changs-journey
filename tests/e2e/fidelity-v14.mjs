@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const BASE = process.env.BASE ?? 'http://localhost:4173/';
 const start = '/j/demo-journey';
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const options = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
 const route = (p, hash) => p.goto(BASE + '#' + hash);
 const errors = [];

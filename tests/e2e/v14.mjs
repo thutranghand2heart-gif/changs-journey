@@ -7,8 +7,8 @@ import { chromium, webkit } from 'playwright';
 const origin = process.env.BASE ?? 'http://localhost:4173/';
 const scratch = mkdtempSync(join(tmpdir(), 'changs-v14-test-'));
 const browser = process.env.TEST_BROWSER === 'webkit'
-  ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE })
-  : await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE || undefined })
+  : await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const errors = [];
 const context = () => browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'vi-VN' });
 const pageFor = async ctx => {

@@ -17,7 +17,7 @@ const results = [];
 const errors = [];
 const assert = (c, m) => { if (!c) throw new Error(m); };
 
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'], locale: 'vi-VN', timezoneId: 'Asia/Seoul' });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => errors.push(e.message));
