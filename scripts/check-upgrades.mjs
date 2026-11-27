@@ -25,8 +25,9 @@ try {
   for (const [test, revision] of scenarios) {
     const source = join(root, revision);
     mkdirSync(source);
-    const archive = execFileSync('git', ['archive', revision]);
-    execFileSync('tar', ['-xf', '-'], { cwd: source, input: archive });
+    const archive = join(root, revision + '.tar');
+    execFileSync('git', ['archive', '--format=tar', '--output=' + archive, revision]);
+    execFileSync('tar', ['-xf', archive], { cwd: source });
     symlinkSync(resolve('node_modules'), join(source, 'node_modules'), 'junction');
     execFileSync(process.execPath, ['scripts/build.mjs'], { cwd: source, stdio: 'inherit' });
     console.log(`\n${test} · ${revision}`);
