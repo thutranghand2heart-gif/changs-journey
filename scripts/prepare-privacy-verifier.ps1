@@ -13,6 +13,7 @@ if ($sourcePath.StartsWith($repo + [IO.Path]::DirectorySeparatorChar, [StringCom
 $secret = Read-Host 'Original PRIVACY_GUARD_KEY' -AsSecureString
 $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret)
 $previous = $env:PRIVACY_GUARD_KEY
+$previousVerifier = $env:PRIVACY_GUARD_KEY_VERIFIER
 Push-Location $repo
 try {
     $env:PRIVACY_GUARD_KEY = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($pointer)
@@ -20,10 +21,16 @@ try {
     if ($LASTEXITCODE -ne 0 -or $verifier -notmatch '^[a-f0-9]{64}$') {
         throw 'The original fingerprints could not be reproduced. No verifier was copied.'
     }
+    $env:PRIVACY_GUARD_KEY_VERIFIER = $verifier
+    & node scripts/check-repo.mjs --dist dist --require-fingerprints
+    if ($LASTEXITCODE -ne 0) {
+        throw 'The release check failed. No verifier was copied.'
+    }
     Set-Clipboard -Value $verifier
     Write-Host 'Verifier copied. Paste only into the GitHub Actions secret PRIVACY_GUARD_KEY_VERIFIER, then clear the clipboard.'
 } finally {
     $env:PRIVACY_GUARD_KEY = $previous
+    $env:PRIVACY_GUARD_KEY_VERIFIER = $previousVerifier
     [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($pointer)
     $secret.Dispose()
     Pop-Location
