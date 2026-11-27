@@ -42,3 +42,12 @@ Nhánh `develop/v1.4.0`, điểm nối `4079f2e`. Đã kiểm tra toàn bộ dif
 - Bổ sung pinch hai ngón trên canvas. Chromium kiểm chứng kích thước, hoàn tác, làm lại và lưu. Journey và Postcards dùng giao diện gốc khi Chỉ xem. Ma trận Share chạy hai chế độ với BrowserContext độc lập.
 - Privacy Guard kiểm tra khóa và verifier trước khi cho xuất bản. Thiếu khóa thật hiện trả PARTIAL ở máy phát triển và chặn CI phát hành. Workflow Pages yêu cầu chạy thủ công trên main với xác nhận đã sao lưu.
 - GitHub có nhánh test/codex-write-access. Dry-run push nhánh phát triển thành công. Bản thử nghiệm vẫn ở workspace, GitHub Pages chưa cập nhật.
+
+### Kết quả kiểm tra bản 1.4.0-test.1
+
+- Node.js 22: typecheck, build và 46 unit test đạt. Chromium quản lý bởi Playwright: bảy bộ hồi quy 79/79. Bộ v101 từng hết giới hạn thời gian khi chạy đồng thời, sau đó đạt 15/15 khi chạy riêng.
+- E2E V1.4 đạt trên Chromium và WebKit Linux. Cả hai chạy fixture WAV, MP3 và M4A/AAC tổng hợp. Chromium kiểm tra pinch qua giao thức DevTools. Cả hai kiểm tra audio qua tab, Share, mở lại offline, xem trước và restore backup.
+- Migration và rollback service worker được kiểm tra với bản V1.3.0 và V1.4.0-dev.3 trên cùng origin mô phỏng, giữ bản ghi hành trình và hoạt động giả lập.
+- Visual QA có 20 ảnh giao diện Chromium và video ở tốc độ ghi thật. Cả năm chủ đề qua kiểm tra tràn ngang ở 320×568 và 430×932. Các thao tác iPhone thật vẫn cần kiểm chứng.
+- Đọc service worker production xác nhận GitHub Pages vẫn phục vụ 1.3.0. Chưa có phiên chạy CI với khóa gốc và verifier, chưa push hoặc triển khai phiên bản thử nghiệm.
+- Đo hiệu năng riêng trên Chromium Linux 390×844 @2×, mỗi kịch bản 3,5 giây. Median/p95 (ms) là 16,7/16,7 cho baseline, 16,7/16,7 cho seasonal, 16,7/16,8 cho flight và 16,7/16,7 khi chạy đồng thời. Kết quả chỉ áp dụng cho cấu hình thử.
