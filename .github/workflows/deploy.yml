@@ -22,6 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -55,20 +57,9 @@ jobs:
       - name: Install Playwright browsers
         run: npx playwright install --with-deps chromium webkit
       - name: Release browser checks
-        run: |
-          set -euo pipefail
-          npm run serve &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true' EXIT
-          for attempt in {1..20}; do
-            if curl --fail --silent http://localhost:4173/ > /dev/null; then break; fi
-            sleep 1
-          done
-          curl --fail --silent http://localhost:4173/ > /dev/null
-          npm run e2e
-          npm run e2e:v14
-          TEST_BROWSER=webkit npm run e2e:v14
-          node tests/e2e/fidelity-v14.mjs
+        run: npm run e2e:release
+      - name: Historical migrations and rollback
+        run: npm run e2e:upgrades
       - uses: actions/upload-pages-artifact@v3
         if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.backup_confirmed
         with:

@@ -12,7 +12,9 @@
     "serve": "node scripts/serve.mjs dist 4173",
     "e2e": "node tests/e2e/run.mjs",
     "icons": "tsx scripts/icons.tsx public/icons",
-    "e2e:v14": "node tests/e2e/v14.mjs"
+    "e2e:v14": "node tests/e2e/v14.mjs",
+    "e2e:release": "node scripts/check-browser.mjs",
+    "e2e:upgrades": "node scripts/check-upgrades.mjs"
   },
   "dependencies": {
     "jszip": "3.10.1",
