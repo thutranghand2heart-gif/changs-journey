@@ -51,3 +51,10 @@ Nhánh `develop/v1.4.0`, điểm nối `4079f2e`. Đã kiểm tra toàn bộ dif
 - Visual QA có 20 ảnh giao diện Chromium và video ở tốc độ ghi thật. Cả năm chủ đề qua kiểm tra tràn ngang ở 320×568 và 430×932. Các thao tác iPhone thật vẫn cần kiểm chứng.
 - Đọc service worker production xác nhận GitHub Pages vẫn phục vụ 1.3.0. Chưa có phiên chạy CI với khóa gốc và verifier, chưa push hoặc triển khai phiên bản thử nghiệm.
 - Đo hiệu năng riêng trên Chromium Linux 390×844 @2×, mỗi kịch bản 3,5 giây. Median/p95 (ms) là 16,7/16,7 cho baseline, 16,7/16,7 cho seasonal, 16,7/16,8 cho flight và 16,7/16,7 khi chạy đồng thời. Kết quả chỉ áp dụng cho cấu hình thử.
+
+## Tiếp tục từ 028b81d — hoàn thiện luồng thử nghiệm
+
+- Gắn Design Studio vào tiêu đề trang chuyên biệt, riêng Advent và Quả cầu tuyết có mục chọn độc lập. Các trang Backup, Vault, Offline, Translate và Artwork có thể mở từ Thư viện tính năng của chuyến đi với thiết kế tương ứng. Đường dẫn toàn cục cũ vẫn được hỗ trợ.
+- Chế độ Chỉ xem dùng Bản đồ và Thư viện tính năng gốc. Các chức năng chỉnh sửa hoặc nhạy cảm bị loại khỏi luồng này. Bản đồ chọn thành phố nhất quán sau nhập bản sao. E2E đối chiếu nội dung, thuộc tính trình bày và SHA-256 ảnh mẫu giữa người gửi và hai chế độ người nhận.
+- `e2e:release` và `e2e:upgrades` tự khởi động máy chủ thử trên cổng trống. Runner migration lấy bản dựng lịch sử từ Git trong thư mục tạm. Đã sửa trường hợp WebKit tải lại khi bài kiểm thử mở cùng route Magic hai lần và giới hạn bộ đệm khi Git xuất archive.
+- Workspace thiếu khóa gốc. GitHub trả HTTP 403 khi tích hợp liệt kê Actions secrets, trong khi dry-run push nhánh phát triển thành công. Hướng dẫn PowerShell xác minh khóa với dữ liệu riêng và chỉ chép verifier sau khi kiểm tra release FULL. GitHub Pages hiện vẫn ở 1.3.0.
