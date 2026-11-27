@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LuPencil, LuFileText, LuMaximize2, LuCopy, LuX } from 'react-icons/lu';
@@ -202,7 +203,7 @@ export function TravelDocPage() {
   );
   return (
     <div className="page">
-      <PageHeader title={t('Thẻ thông tin nhập cảnh')} sub={t('Đưa cho nhân viên xem khi cần')} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:travel-doc" label={t('Thẻ thông tin nhập cảnh')} />} sub={t('Đưa cho nhân viên xem khi cần')} back={`/j/${j.id}`} />
       {!present && controls}
       {!present && (
         <div className="row gap-s wrap no-print">

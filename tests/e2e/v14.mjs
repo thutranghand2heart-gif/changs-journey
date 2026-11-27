@@ -63,6 +63,23 @@ try {
   await p.goto(origin);
   await importDemo(p);
   const tripPath = '/j/demo-journey';
+  await p.getByRole('button', { name: 'Chỉnh thiết kế', exact: true }).click();
+  for (const [path, target] of [
+    ['map', 'tab-map'], ['wallet', 'tab-wallet'], ['budget', 'library:budget'],
+    ['travel-doc', 'library:travel-doc'], ['emergency', 'library:emergency'],
+    ['music', 'library:music'], ['features', 'library'], ['frames', 'library:frames'],
+    ['magic', 'advent'], ['magic', 'snow-globe'], ['backup', 'library:/backup'],
+    ['vault', 'library:/vault'], ['offline', 'library:/offline'],
+  ]) {
+    await route(p, origin, tripPath + '/' + path);
+    await p.locator(`[data-design-target="${target}"] .design-pencil`).waitFor();
+  }
+  await p.locator('[data-design-target="library:/offline"] .design-pencil').click();
+  await p.locator('#component-studio select').nth(1).waitFor();
+  assert.equal(await p.locator('#component-studio select').nth(1).inputValue(), 'library:/offline');
+  await p.getByRole('button', { name: 'Thoát chỉnh thiết kế', exact: true }).click();
+  console.log('✔ Specialized page design targets open the matching editor');
+  await route(p, origin, tripPath);
   await route(p, origin, tripPath + '/appearance');
   await p.getByRole('button', { name: '🌺 Summer Blossom', exact: true }).click();
   await p.locator('.seasonal-flamboyant .flamboyant-canopy i').first().waitFor();

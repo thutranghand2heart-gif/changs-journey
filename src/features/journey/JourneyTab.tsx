@@ -1,4 +1,4 @@
-import { DesignPencil, DesignVisual, designStyle, useComponentDesign } from '../../ui/design';
+import { DesignPencil, DesignVisual, designStyle, useComponentDesign, FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import { LuPlus, LuPencil, LuLock, LuTrash2, LuPlane, LuTrainFront, LuBedDouble, LuUtensils, LuCamera, LuLandmark, LuCoffee, LuSparkles, LuArrowUp, LuArrowDown, LuArrowUpDown, LuClock, LuMapPin } from 'react-icons/lu';
 import type { Activity, ActivityStatus, Day } from '../../db/schema';
@@ -33,7 +33,7 @@ export function JourneyTab({ dayId, viewOnly = false }: { dayId?: string; viewOn
   };
   return (
     <div className="page area-journey">
-      <PageHeader title={t('journey')} sub={t('{0} · {1} ngày', ct('journeys', j, 'title'), days.length)} />
+      <PageHeader title={<FeatureDesignTitle target="tab-journey" label={t('journey')} />} sub={t('{0} · {1} ngày', ct('journeys', j, 'title'), days.length)} />
       <div className="day-cards">
         {days.map((d) => (
           <div key={d.id} className={`day-card glass-card design-anchor ${d.freeDay ? 'free' : ''}`} style={designStyle(dayDesign)}>

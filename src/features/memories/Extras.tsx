@@ -305,7 +305,7 @@ export function EndingPage() {
   const photos = mems.flatMap((m) => m.photoBlobIds.map((id) => ({ id, caption: m.title })));
   return (
     <div className="page">
-      <PageHeader title={t('Trang kết')} back={`/j/${j.id}/memories`} />
+      <PageHeader title={<FeatureDesignTitle target="library:ending" label={t('Trang kết')} />} back={`/j/${j.id}/memories`} />
       {!shown ? (
         <div className="stack center">
           <p>{t('Trang kết chỉ được tạo khi bạn muốn. Nó dùng những kỷ niệm không riêng tư bạn đã viết.')}</p>
@@ -367,7 +367,7 @@ export function ExportPage() {
 
   return (
     <div className="page">
-      <PageHeader title={t('Xuất kỷ niệm')} back={`/j/${j.id}/memories`} />
+      <PageHeader title={<FeatureDesignTitle target="library:export" label={t('Xuất kỷ niệm')} />} back={`/j/${j.id}/memories`} />
       <div className="stack no-print">
         <label className="toggle-row">
           <input type="checkbox" checked={includePrivate} onChange={(e: any) => setIncludePrivate(e.target.checked)} />

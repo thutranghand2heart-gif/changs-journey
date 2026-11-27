@@ -11,7 +11,7 @@ import { makeDocPrivate, readPrivateDoc, vaultUnlocked } from '../../lib/vault';
 import { addAttachmentFromFile, attIds, deleteAttachmentEverywhere, deleteRecord, isBooking, linkAttachments, linkStandaloneInto, newRecord, orphanAttachments, referencesOf, unlinkAttachment } from '../../lib/wallet';
 import { t, tr, getLang } from '../../lib/i18n';
 import { FlightEditor, flightLine } from './FlightEditor';
-import { DesignPencil, DesignVisual, designStyle } from '../../ui/design';
+import { DesignPencil, DesignVisual, designStyle, FeatureDesignTitle } from '../../ui/design';
 import { componentDesign } from '../../lib/design';
 import { useApp } from '../../ui/app-context';
 import { Tx } from '../../ui/contentTx';
@@ -74,7 +74,7 @@ export function WalletTab() {
 
   return (
     <div className="page area-wallet">
-      <PageHeader title={t('wallet')} sub={t('Vé, QR, đặt chỗ & giấy tờ')} right={<button className="icon-btn" aria-label={t('Thêm giấy tờ')} onClick={() => setAdding(true)}><LuPlus size={20} /></button>} />
+      <PageHeader title={<FeatureDesignTitle target="tab-wallet" label={t('wallet')} />} sub={t('Vé, QR, đặt chỗ & giấy tờ')} right={<button className="icon-btn" aria-label={t('Thêm giấy tờ')} onClick={() => setAdding(true)}><LuPlus size={20} /></button>} />
       <div className="row gap-s">
         <button className="btn small" onClick={() => setAdding(true)}><LuPlus size={14} /> {t('Thêm giấy tờ')}</button>
         <button className="btn small ghost" onClick={() => go(`/j/${j.id}/budget`)}><LuReceipt size={14} /> {t('Ngân sách')}</button>

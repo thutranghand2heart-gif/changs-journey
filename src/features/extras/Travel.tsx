@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { LuCopy, LuVolume2, LuMaximize2, LuX, LuPlus, LuTrash2, LuRefreshCw } from 'react-icons/lu';
@@ -49,7 +50,7 @@ export function LanguagePage() {
   const tts = speechSupported();
   return (
     <div className="page">
-      <PageHeader title={t('Trợ lý ngôn ngữ')} sub={t('Chữ Hán · Pinyin · Nghĩa')} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:language" label={t('Trợ lý ngôn ngữ')} />} sub={t('Chữ Hán · Pinyin · Nghĩa')} back={`/j/${j.id}`} />
       {!tts && <p className="muted small">{t('Thiết bị/trình duyệt này không hỗ trợ đọc thành tiếng.')}</p>}
       {tts && <p className="muted xsmall">{t('Đọc thành tiếng dùng giọng có sẵn của iPhone; có hoạt động offline hay không tùy giọng đã tải trên máy (chưa được kiểm chứng).')}</p>}
       <div className="seg scroll-x">
@@ -88,7 +89,7 @@ export function TransportPage() {
   const cardPlaces = places.filter((p) => p.addressZh);
   return (
     <div className="page">
-      <PageHeader title={t('Di chuyển thông minh')} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:transport" label={t('Di chuyển thông minh')} />} back={`/j/${j.id}`} />
       <h3 className="section-title">{t('Thẻ taxi / DiDi (tiếng Trung)')}</h3>
       <div className="stack-s">
         {cardPlaces.map((p: Place) => (
@@ -157,7 +158,7 @@ export function WeatherPage() {
   };
   return (
     <div className="page">
-      <PageHeader title={t('Thời tiết & trang phục')} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:weather" label={t('Thời tiết & trang phục')} />} back={`/j/${j.id}`} />
       <div className="glass-card">
         <div className="row"><h3 className="grow">{city}</h3><button className="btn small" disabled={busy} onClick={fetchNow}><LuRefreshCw size={14} /> {busy ? t('Đang tải…') : t('Cập nhật')}</button></div>
         {!snap && <p className="muted small">{t('Chưa có dữ liệu thời tiết thật. Nhấn “Cập nhật” khi có Internet.')}</p>}
@@ -193,7 +194,7 @@ export function ChecklistPage() {
   const done = items.filter((i) => i.done).length;
   return (
     <div className="page">
-      <PageHeader title={t('Checklist')} sub={t('{0}/{1} đã xong', done, items.length)} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:checklist" label={t('Checklist')} />} sub={t('{0}/{1} đã xong', done, items.length)} back={`/j/${j.id}`} />
       {groups.map((g) => {
         const list = items.filter((i) => i.group === g);
         if (!list.length) return null;
@@ -233,7 +234,7 @@ export function EmergencyPage() {
   const numbers = EMERGENCY[j.timeZone];
   return (
     <div className="page">
-      <PageHeader title={t('Khẩn cấp')} sub={t('Dùng được offline')} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:emergency" label={t('Khẩn cấp')} />} sub={t('Dùng được offline')} back={`/j/${j.id}`} />
       {numbers ? (
         <div className="emergency-grid">
           {numbers.map(([n, vi, local]) => (

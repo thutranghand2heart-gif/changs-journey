@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import { LuLock, LuLockOpen } from 'react-icons/lu';
 import { Field, PageHeader, useToast } from '../../ui/core';
@@ -5,7 +6,7 @@ import { lockVault, setupVault, unlockVault, vaultConfigured } from '../../lib/v
 import { useVaultOpen } from '../memories/MemoryCommon';
 import { t } from '../../lib/i18n';
 
-export function VaultPage() {
+export function VaultPage({ designJourneyId }: { designJourneyId?: string }) {
   const toast = useToast();
   const open = useVaultOpen();
   const [configured, setConfigured] = useState<boolean | null>(null);
@@ -17,7 +18,7 @@ export function VaultPage() {
 
   return (
     <div className="page theme-global">
-      <PageHeader title={t('Két riêng tư')} back={back} />
+      <PageHeader title={designJourneyId ? <FeatureDesignTitle target="library:/vault" label={t('Két riêng tư')} /> : t('Két riêng tư')} back={back} />
       <div className="card small stack-s">
         <p><b>{t('Cách Két hoạt động (trung thực):')}</b></p>
         <ul>

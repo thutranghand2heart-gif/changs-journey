@@ -58,7 +58,7 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
     <div className="page magic">
       <PageHeader title={<FeatureDesignTitle target="library:magic" label={t('Phép màu Giáng sinh')} />} back={`/j/${j.id}`} />
       <section className="glass-card">
-        <h3 className="display">{t('Lịch Advent')}</h3>
+        <h3 className="display"><FeatureDesignTitle target="advent" label={t('Lịch Advent')} /></h3>
         <p className="muted xsmall">{t('Mỗi ô mở vào đúng ngày của tháng 12 (giờ')}{' '}{j.timeZone}).</p>
         <div className="advent" data-testid="advent">
           {Array.from({ length: 25 }, (_, i) => i + 1).map((n) => {
@@ -97,7 +97,7 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
       </section>
 
       <section className="glass-card">
-        <h3 className="display">{t('Quả cầu tuyết')}{' '}{j.destinations[0] ? cityName(j.destinations[0], getLang()) ?? j.destinations[0] : ''}</h3>
+        <h3 className="display"><FeatureDesignTitle target="snow-globe" label={t('Quả cầu tuyết')} />{' '}{j.destinations[0] ? cityName(j.destinations[0], getLang()) ?? j.destinations[0] : ''}</h3>
         {globeUrl ? <SnowGlobeArt reduced={reduced} /> : <>
         <button className="snowglobe" onClick={() => setShake((s) => s + 1)} aria-label={t('Lắc quả cầu tuyết')}>
           <svg viewBox="0 0 200 220" aria-hidden="true">

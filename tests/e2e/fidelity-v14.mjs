@@ -13,6 +13,34 @@ const attach = async (p, trigger, file) => {
   await chooser.setFiles(file);
 };
 
+const visualTargets = [
+  ['', '.tree-art img'],
+  ['/journey', '.day-card-main'],
+  ['/map', '.place-row b'],
+  ['/pose', '.pose-card img'],
+  ['/food', '.stamp img'],
+  ['/memories/book', '.memory-card img'],
+  ['/memories/gallery', '.photo-grid img'],
+  ['/memories/keepsakes', '.memory-card img'],
+  ['/postcards', '.postcards .postcard-img'],
+  ['/music', '.music-artwork img'],
+];
+const visualState = async (page, selector) => {
+  const element = page.locator(selector).first();
+  await element.waitFor();
+  return element.evaluate(async node => {
+    const style = getComputedStyle(node);
+    let image = null;
+    if (node instanceof HTMLImageElement) {
+      await node.decode();
+      const bytes = await (await fetch(node.currentSrc)).arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      image = [node.naturalWidth, node.naturalHeight, Array.from(new Uint8Array(digest))];
+    }
+    return { text: node.textContent.trim(), color: style.color, radius: style.borderRadius, image };
+  });
+};
+
 try {
   const sender = await browser.newContext(options);
   const recipient = await browser.newContext(options);
@@ -63,6 +91,11 @@ try {
     open.onerror = () => reject(open.error);
   }), { png: readFileSync('tests/fixtures/ticket.png').toString('base64') });
   await a.reload();
+  const senderState = new Map();
+  for (const [path, selector] of visualTargets) {
+    await route(a, start + path);
+    senderState.set(path, await visualState(a, selector));
+  }
   await route(a, start + '/share');
   for (const label of ['Nhạc và danh sách phát','Hành trình','Sách nhật ký','Hộp thời gian đã đến ngày mở','Hộ chiếu ẩm thực','Bưu thiếp']) {
     await a.getByLabel(label, {exact: true}).check();
@@ -107,14 +140,17 @@ try {
     await b.getByTestId('magical-flight').waitFor();
     await b.getByTestId('flight-stop').click();
     await b.getByTestId('magical-flight').waitFor({state: 'hidden'});
-    for (const [path, selector] of [
-      ['/journey','.day-card-main'], ['/pose','.pose-card'], ['/food','.stamp'],
-      ['/memories/book','.memory-card'], ['/memories/gallery','.photo-grid img'], ['/memories/keepsakes','.memory-card'],
-      ['/capsules','.list-row'], ['/music','.music-artwork img'],
-    ]) {
+    for (const [path, selector] of visualTargets) {
       await route(b, trip + path);
-      await b.locator(selector).first().waitFor();
+      assert.deepEqual(await visualState(b, selector), senderState.get(path), `${mode} ${path}`);
     }
+    await route(b, trip + '/capsules');
+    await b.locator('.list-row').first().waitFor();
+    await route(b, trip + '/features');
+    await b.locator('.feat-grid').first().waitFor();
+    assert.equal(await b.getByRole('button', { name: 'Két riêng tư', exact: true }).count(), mode === 'view' ? 0 : 1);
+    assert.equal(await b.locator('.design-pencil').count(), 0);
+    await route(b, trip + '/capsules');
     assert.equal(await b.getByText('Synthetic locked capsule',{exact:true}).count(), 0);
     await route(b, trip + '/storybook');
     await b.getByTestId('storybook-skip').click();

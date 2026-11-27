@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useMemo, useState } from 'react';
 import type { ContentTranslation, StoreName, TranslationSettings, UiLang } from '../../db/schema';
 import * as db from '../../db/idb';
@@ -28,10 +29,10 @@ const STORE_LABEL: Partial<Record<StoreName, string>> = {
 };
 const DAILY = (email?: string) => (email ? 50000 : 5000);
 
-export function TranslatePage() {
+export function TranslatePage({ designJourneyId }: { designJourneyId?: string }) {
   const { settings } = useApp();
   const toast = useToast();
-  const jid = queryParam('j');
+  const jid = designJourneyId ?? queryParam('j');
   const ts: TranslationSettings = settings.translation ?? { auto: false, categories: { ...CATEGORY_DEFAULTS } };
   const cats = { ...CATEGORY_DEFAULTS, ...ts.categories };
   const rows = useStore<ContentTranslation>('translations');
@@ -111,7 +112,7 @@ export function TranslatePage() {
 
   return (
     <div className="page theme-global">
-      <PageHeader title={t('Dịch nội dung bạn nhập')} sub={online ? t('Đang có mạng') : t('Đang offline')} back={back} />
+      <PageHeader title={designJourneyId ? <FeatureDesignTitle target="library:/translate" label={t('Dịch nội dung bạn nhập')} /> : t('Dịch nội dung bạn nhập')} sub={online ? t('Đang có mạng') : t('Đang offline')} back={back} />
       <div className="stack">
         <div className="card small">
           <p>{t('Ngôn ngữ giao diện chỉ đổi chữ của ứng dụng. Trang này dịch những gì bạn tự nhập (tên ngày, hoạt động, ghi chú, checklist…) sang Việt · Trung · Anh · Hàn.')}</p>

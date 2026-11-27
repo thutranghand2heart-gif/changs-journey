@@ -45,6 +45,7 @@ export function ComponentStudio() {
   const preset = settings.designPresets?.find(item => item.id === presetId);
 
   const targets: Record<string, string> = {
+    advent: t('Lịch Advent'), 'snow-globe': t('Quả cầu tuyết'),
     countdown: t('🛷 Nhãn dán đếm ngược'), timeline: t('Thẻ lịch trình'), hotel: t('Khách sạn'), library: t('Thư viện tính năng'),
     'wallet:flight': t('Chuyến bay'), 'wallet:train': t('Tàu'), 'wallet:hotel': t('Khách sạn'), 'wallet:ticket': t('Vé tham quan'), 'wallet:other': t('Tài liệu khác'),
     'wallet:reservation': t('Đặt chỗ'), 'wallet:qr': t('Mã QR'), 'wallet:receipt': t('Biên lai'),

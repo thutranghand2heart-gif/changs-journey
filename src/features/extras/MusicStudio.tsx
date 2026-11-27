@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useRef, useState } from 'react';
 import { LuMusic2, LuPause, LuPlay, LuX } from 'react-icons/lu';
 import type { MusicDesign, MusicPlaylist, MusicTrack } from '../../db/schema';
@@ -268,7 +269,7 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
   }
 
   return <div className="page music-page">
-    <PageHeader title={t('Xưởng âm nhạc')} back={`/j/${journey.id}/features`} />
+    <PageHeader title={<FeatureDesignTitle target="library:music" label={t('Xưởng âm nhạc')} />} back={`/j/${journey.id}/features`} />
     <div className="stack">
       {!viewOnly && <form className="card stack-s" onSubmit={(event: Event) => {
         event.preventDefault();

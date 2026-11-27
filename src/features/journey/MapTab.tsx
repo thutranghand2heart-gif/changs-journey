@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useMemo, useState } from 'react';
 import { LuCopy, LuNavigation, LuFootprints, LuPlus, LuStar, LuPencil } from 'react-icons/lu';
 import type { Place } from '../../db/schema';
@@ -10,16 +11,16 @@ import { t } from '../../lib/i18n';
 import { OriginalToggle, Tx } from '../../ui/contentTx';
 import { PlaceEditor } from './PlaceEditor';
 
-export function MapTab() {
+export function MapTab({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j, places, activities } = useJourney();
   const toast = useToast();
-  const cities = useMemo(() => Array.from(new Set(places.map((p) => p.city))), [places]);
+  const cities = useMemo(() => Array.from(new Set(places.map((p) => p.city))).sort((a, b) => a.localeCompare(b)), [places]);
   const focus = queryParam('p');
   const [city, setCity] = useState<string>(() => places.find((p) => p.id === focus)?.city ?? cities[0] ?? '');
   const [sel, setSel] = useState<string | null>(focus);
   const [editing, setEditing] = useState<Place | null>(null);
   const [adding, setAdding] = useState(false);
-  const inCity = places.filter((p) => p.city === city);
+  const inCity = places.filter((p) => p.city === city).sort((a, b) => a.name.localeCompare(b.name));
   const selected = places.find((p) => p.id === sel);
   const actsAt = (pid: string) => activities.filter((a) => a.placeId === pid);
 
@@ -42,7 +43,7 @@ export function MapTab() {
 
   return (
     <div className="page">
-      <PageHeader title={t('map')} sub={t('Bản đồ minh họa · vị trí gần đúng')} right={<button className="icon-btn" aria-label={t('Thêm nơi muốn đến')} onClick={() => setAdding(true)}><LuPlus size={20} /></button>} />
+      <PageHeader title={<FeatureDesignTitle target="tab-map" label={t('map')} />} sub={t('Bản đồ minh họa · vị trí gần đúng')} right={!viewOnly && <button className="icon-btn" aria-label={t('Thêm nơi muốn đến')} onClick={() => setAdding(true)}><LuPlus size={20} /></button>} />
       <div className="seg scroll-x">
         {cities.map((c) => <button key={c} className={c === city ? 'on' : ''} onClick={() => setCity(c)}>{c}</button>)}
       </div>
@@ -94,8 +95,10 @@ export function MapTab() {
             <div className="row gap-s wrap">
               {selected.addressZh && <button className="btn small" onClick={async () => toast((await copyText(selected.addressZh!)) ? t('Đã sao chép địa chỉ') : t('Không sao chép được'), 'ok')}><LuCopy size={14} /> {' '}{t('Sao chép địa chỉ')}</button>}
               <a className="btn small" href={amapUrl(selected)} target="_blank" rel="noopener noreferrer"><LuNavigation size={14} /> {' '}{t('Amap 高德')}</a>
+              {!viewOnly && <>
               <button className="btn small ghost" onClick={() => setEditing(selected)}><LuPencil size={14} /> {' '}{t('Sửa địa điểm')}</button>
               <button className="btn small ghost" onClick={() => stamp(selected)}><LuFootprints size={14} /> {selected.visitedAt ? t('Bỏ dấu chân') : t('Đóng dấu đã đến')}</button>
+              </>}
             </div>
             {actsAt(selected.id).length > 0 && (
               <div className="card">

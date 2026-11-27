@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useState } from 'react';
 import { Confirm, PageHeader, Sheet, pickFiles, useToast } from '../../ui/core';
 import { ArtImg, useArtwork } from '../../ui/art';
@@ -7,7 +8,7 @@ import { t } from '../../lib/i18n';
 const ORDER: ArtGroup[] = ['tree', 'globe', 'cover', 'page', 'icon', 'frame', 'postcard', 'charm'];
 
 /** Asset Manager: import the private artwork pack, preview each piece on emerald & ivory, replace or restore defaults. */
-export function ArtworkPage() {
+export function ArtworkPage({ designJourneyId }: { designJourneyId?: string }) {
   const art = useArtwork();
   const toast = useToast();
   const [busy, setBusy] = useState<string | null>(null);
@@ -32,7 +33,7 @@ export function ArtworkPage() {
 
   return (
     <div className="page theme-global">
-      <PageHeader title={t('Artwork')} sub={t("Chang's Christmas Collection")} back={back} />
+      <PageHeader title={designJourneyId ? <FeatureDesignTitle target="library:/artwork" label={t('Artwork')} /> : t('Artwork')} sub={t("Chang's Christmas Collection")} back={back} />
       <div className="stack">
         <section className="card small">
           <p>{t('Artwork được nhập từ gói riêng (.zip) và chỉ lưu trên máy này — không nằm trong mã nguồn công khai hay bản đăng của ứng dụng. Có trong bản sao lưu và dùng được offline.')}</p>

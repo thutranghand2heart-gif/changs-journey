@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useState } from 'react';
 import type { BackupLog } from '../../db/schema';
 import { getSettings, saveSettings } from '../../db/repo';
@@ -9,7 +10,7 @@ import { sha256Hex, isSealed } from '../../lib/crypto';
 import { bytes, downloadBlob, nowIso, uid } from '../../lib/util';
 import { locale, t } from '../../lib/i18n';
 
-export function BackupPage() {
+export function BackupPage({ designJourneyId }: { designJourneyId?: string }) {
   const { settings } = useApp();
   const toast = useToast();
   const [encrypt, setEncrypt] = useState(true);
@@ -122,7 +123,7 @@ export function BackupPage() {
   const p = restore?.parsed;
   return (
     <div className="page theme-global">
-      <PageHeader title={t('Trung tâm bảo vệ kỷ niệm')} sub={t('Sao lưu · xác minh · khôi phục')} back={back} />
+      <PageHeader title={designJourneyId ? <FeatureDesignTitle target="library:/backup" label={t('Trung tâm bảo vệ kỷ niệm')} /> : t('Trung tâm bảo vệ kỷ niệm')} sub={t('Sao lưu · xác minh · khôi phục')} back={back} />
       <div className="card small">
         <p>{t('Dữ liệu chỉ nằm trong bộ nhớ trình duyệt của iPhone. Nó')}{' '}<b>{t('có thể mất')}</b> {' '}{t('khi bạn xóa ứng dụng khỏi Màn hình chính, xóa dữ liệu Safari, đổi máy hoặc khi iOS dọn bộ nhớ. Hãy lưu bản sao lưu vào Tệp / iCloud Drive.')}</p>
       </div>

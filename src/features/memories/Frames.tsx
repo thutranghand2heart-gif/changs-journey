@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useRef, useState } from 'react';
 import { LuDownload, LuShare2, LuImage } from 'react-icons/lu';
 import type { Memory } from '../../db/schema';
@@ -74,7 +75,7 @@ export function FramesPage() {
   const maskStyle = maskUrl ? { WebkitMaskImage: `url(${maskUrl})`, maskImage: `url(${maskUrl})`, WebkitMaskSize: '100% 100%', maskSize: '100% 100%' } : {};
   return (
     <div className="page">
-      <PageHeader title={t('Khung ảnh kỷ niệm')} back={`/j/${j.id}/memories`} />
+      <PageHeader title={<FeatureDesignTitle target="library:frames" label={t('Khung ảnh kỷ niệm')} />} back={`/j/${j.id}/memories`} />
       {!avail.length && <p className="muted">{t('Khung ảnh Christmas Collection xuất hiện sau khi bạn nhập gói artwork (Cài đặt → Artwork).')}</p>}
       <div className="frame-choices" data-testid="frame-choices">
         {avail.map((f) => <button key={f} className={frame === f ? 'on' : ''} onClick={() => setFrame(f)} aria-label={art.assets[f].name}><ArtImg id={f} v="thumb" /></button>)}

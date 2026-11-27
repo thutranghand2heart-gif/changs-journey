@@ -121,7 +121,7 @@ function Router() {
       return <BackgroundEditor back="/" />;
     case 'j':
       if (!b) return <GlobalHome />;
-      return <JourneyShell id={b} tab={c ?? ''}>{data => data.journey.shareMode === 'view' ? <ViewOnlyRoute tab={c} detail={d} /> : <JourneyRoute c={c} d={d} e={e} />}</JourneyShell>;
+      return <JourneyShell id={b} tab={c ?? ''}>{data => data.journey.shareMode === 'view' ? <ViewOnlyRoute tab={c} detail={d} /> : <JourneyRoute journeyId={b} c={c} d={d} e={e} />}</JourneyShell>;
     default:
       go('/');
       return null;
@@ -130,6 +130,8 @@ function Router() {
 
 function ViewOnlyRoute({ tab, detail }: { tab?: string; detail?: string }) {
   if (!tab) return <JourneyHome viewOnly />;
+  if (tab === 'map') return <MapTab viewOnly />;
+  if (tab === 'features') return <FeatureLibrary viewOnly />;
   if (tab === 'music') return <MusicStudio viewOnly />;
   if (tab === 'journey') return <JourneyTab dayId={detail} viewOnly />;
   if (tab === 'postcards') return <PostcardStudio viewOnly />;
@@ -142,10 +144,10 @@ function ViewOnlyRoute({ tab, detail }: { tab?: string; detail?: string }) {
   if (tab === 'food') return <FoodPassport viewOnly />;
   if (tab === 'capsules') return <Capsules viewOnly />;
   if (tab === 'magic') return <MagicPage viewOnly />;
-  return <SharedJourney tab={tab} detail={detail} />;
+  return <SharedJourney tab={tab} />;
 }
 
-function JourneyRoute({ c, d, e }: { c?: string; d?: string; e?: string }) {
+function JourneyRoute({ journeyId, c, d, e }: { journeyId: string; c?: string; d?: string; e?: string }) {
   switch (c) {
     case undefined:
       return <JourneyHome />;
@@ -201,6 +203,16 @@ function JourneyRoute({ c, d, e }: { c?: string; d?: string; e?: string }) {
       return <FeatureLibrary />;
     case 'search':
       return <SearchPage />;
+    case 'backup':
+      return <BackupPage designJourneyId={journeyId} />;
+    case 'vault':
+      return <VaultPage designJourneyId={journeyId} />;
+    case 'offline':
+      return <OfflinePage designJourneyId={journeyId} />;
+    case 'translate':
+      return <TranslatePage designJourneyId={journeyId} />;
+    case 'artwork':
+      return <ArtworkPage designJourneyId={journeyId} />;
     case 'appearance':
       return <AppearancePage />;
     case 'background':

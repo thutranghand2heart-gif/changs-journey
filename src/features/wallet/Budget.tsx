@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 import type { Expense, ExpenseCategory, Payment } from '../../db/schema';
@@ -22,7 +23,7 @@ export function BudgetPage() {
 
   return (
     <div className="page">
-      <PageHeader title={t('Ngân sách')} sub={t('Tiền tệ chính: {0}', j.currency)} back={`/j/${j.id}/wallet`} right={<button className="icon-btn" aria-label={t('Thêm chi phí')} onClick={() => setCreating(true)}><LuPlus size={20} /></button>} />
+      <PageHeader title={<FeatureDesignTitle target="library:budget" label={t('Ngân sách')} />} sub={t('Tiền tệ chính: {0}', j.currency)} back={`/j/${j.id}/wallet`} right={<button className="icon-btn" aria-label={t('Thêm chi phí')} onClick={() => setCreating(true)}><LuPlus size={20} /></button>} />
       <div className="glass-card budget-sum">
         <div><span className="muted xsmall">{t('ĐÃ CHI THỰC TẾ')}</span><b className="big-num" data-testid="paid-total">{fmtMoney(sum.paid, j.currency)}</b></div>
         <div><span className="muted xsmall">{t('DỰ KIẾN (gồm ước tính)')}</span><b data-testid="planned-total">{fmtMoney(sum.plannedLow, j.currency)}{sum.plannedHigh !== sum.plannedLow ? ` – ${fmtMoney(sum.plannedHigh, j.currency)}` : ''}</b></div>

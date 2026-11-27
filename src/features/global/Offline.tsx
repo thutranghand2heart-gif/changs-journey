@@ -1,3 +1,4 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import type { Activity, Attachment, BlobRecord, Day, Journey } from '../../db/schema';
 import * as db from '../../db/idb';
@@ -139,9 +140,9 @@ async function check(journeyId: string | null): Promise<Row[]> {
   return rows;
 }
 
-export function OfflinePage() {
+export function OfflinePage({ designJourneyId }: { designJourneyId?: string }) {
   const { settings } = useApp();
-  const jid = queryParam('j');
+  const jid = designJourneyId ?? queryParam('j');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
   const run = () => (setRows(null), check(jid).then(setRows).catch(() => setRows([
@@ -158,7 +159,7 @@ export function OfflinePage() {
   const icon: Record<Status, string> = { ok: '✅', missing: '⛔', warn: '⚠️', na: '🌐' };
   return (
     <div className="page theme-global">
-      <PageHeader title={t('Kiểm tra sẵn sàng offline')} sub={online ? t('Đang có mạng') : t('Đang offline')} back={back} right={<button className="btn small" onClick={run}>{t('Kiểm tra lại')}</button>} />
+      <PageHeader title={designJourneyId ? <FeatureDesignTitle target="library:/offline" label={t('Kiểm tra sẵn sàng offline')} /> : t('Kiểm tra sẵn sàng offline')} sub={online ? t('Đang có mạng') : t('Đang offline')} back={back} right={<button className="btn small" onClick={run}>{t('Kiểm tra lại')}</button>} />
       <p className="muted small">{t('Một mục chỉ được đánh dấu ✅ khi dữ liệu thật sự có trên máy và đọc được ngay lúc kiểm tra.')}</p>
       {!rows && <p className="muted">{t('Đang kiểm tra…')}</p>}
       <div className="stack-s">

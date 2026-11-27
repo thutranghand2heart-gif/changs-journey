@@ -10,14 +10,16 @@ import { activeEffects, THEMES, tokensFor } from '../../lib/themes';
 import { LanguageList } from '../../ui/Language';
 import { t } from '../../lib/i18n';
 import { useCt } from '../../ui/contentTx';
-import { DesignButton, useComponentDesign } from '../../ui/design';
+import { DesignButton, useComponentDesign, FeatureDesignTitle } from '../../ui/design';
 import { ComponentStudio } from './ComponentStudio';
 import { JourneyTree } from '../../art/TreeArt';
 import { ArtIcon } from '../../ui/art';
 import { LuMusic, LuBookHeart, LuImages, LuBookOpen, LuFrame, LuGift, LuPenLine, LuMail, LuHourglass, LuSparkles, LuDownload, LuUtensils, LuReceipt, LuPlane, LuTrainFront, LuCloudSun, LuListChecks, LuLanguages, LuPhone, LuGlobe, LuSearch, LuSnowflake, LuPalette, LuImage, LuLock, LuArchive, LuWifiOff, LuCalendarDays, LuMapPin, LuHeart, LuFileText } from 'react-icons/lu';
 
 type Feat = [label: string, path: string, art: string | null, Icon: any];
-export function FeatureLibrary() {
+const SHARED_FEATURES = new Set(['memories/book', 'memories/gallery', 'memories/keepsakes', 'storybook', 'postcards', 'capsules', 'food', 'magic', 'music']);
+
+export function FeatureLibrary({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j } = useJourney();
   const b = `/j/${j.id}`;
   const xmas = j.settings.theme === 'christmas-emerald';
@@ -38,8 +40,10 @@ export function FeatureLibrary() {
   ];
   return (
     <div className="page">
-      <PageHeader title={t('Thư viện tính năng')} back={b} />
-      {groups.map(([g, items]) => (
+      <PageHeader title={<FeatureDesignTitle target="library" label={t('Thư viện tính năng')} />} back={b} />
+      {groups.map(([g, items]) => [g, viewOnly ? items.filter(([, path]) => SHARED_FEATURES.has(path.slice(b.length + 1))) : items] as const)
+        .filter(([, items]) => items.length)
+        .map(([g, items]) => (
         <section key={g} className="glass-card">
           <h3>{g}</h3>
           <div className="feat-grid">
@@ -54,9 +58,11 @@ export function FeatureLibrary() {
 }
 
 function LibraryLink({ path, id, label, icon: Icon, art }: { path: string; id: string; label: string; icon: any; art: string | null }) {
+  const { journey } = useJourney();
+  const destination = path.startsWith('/j/') ? path : `/j/${journey.id}${path}`;
   const design = useComponentDesign(`library:${id}`);
   const fallback = art ? <span className="feat-ic art"><ArtIcon id={art} size={48} fallback={<Icon size={22} />} /></span> : <span className="feat-ic line" aria-hidden="true"><Icon size={22} strokeWidth={1.6} /></span>;
-  return <DesignButton target={`library:${id}`} design={design} className="feat" fallback={fallback} label={label} onClick={() => go(path)}
+  return <DesignButton target={`library:${id}`} design={design} className="feat" fallback={fallback} label={label} onClick={() => go(destination)}
     essential={['travel-doc', 'emergency', 'appearance'].includes(id)} />;
 }
 
@@ -79,7 +85,7 @@ export function SearchPage() {
   const KIND: Record<string, any> = { activity: <LuCalendarDays size={16} />, day: <LuBookOpen size={16} />, place: <LuMapPin size={16} />, food: <LuUtensils size={16} />, memory: <LuHeart size={16} />, document: <LuFileText size={16} /> };
   return (
     <div className="page">
-      <PageHeader title={t('Tìm kiếm')} sub={t('Tiếng Việt, chữ Hán, pinyin (có hoặc không dấu)')} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:search" label={t('Tìm kiếm')} />} sub={t('Tiếng Việt, chữ Hán, pinyin (có hoặc không dấu)')} back={`/j/${j.id}`} />
       <input className="search-input" autoFocus placeholder={t('Tên địa điểm, chữ Hán hoặc pinyin…')} value={q} onChange={(e: any) => setQ(e.target.value)} aria-label={t('Từ khóa')} />
       <p className="muted xsmall">{t('Nội dung riêng tư và ngày tự do không xuất hiện trong kết quả.')}</p>
       <div className="stack-s">
@@ -103,7 +109,7 @@ export function AppearancePage() {
   const [custom, setCustom] = useState(s.customColors ?? { bg: '#1d2b3a', accent: '#e0c38c', card: 'rgba(29,43,58,0.6)', text: '#fdf8f0' });
   return (
     <div className="page">
-      <PageHeader title={t('Xưởng thiết kế cá nhân')} sub={t('Chỉ áp dụng cho “{0}”', ct('journeys', j, 'title'))} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:appearance" label={t('Xưởng thiết kế cá nhân')} />} sub={t('Chỉ áp dụng cho “{0}”', ct('journeys', j, 'title'))} back={`/j/${j.id}`} />
       <div className="stack">
         <section className="card">
           <h4>🌐 {t('Ngôn ngữ giao diện')}</h4>

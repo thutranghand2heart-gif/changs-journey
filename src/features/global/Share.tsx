@@ -1,19 +1,18 @@
+import { FeatureDesignTitle } from '../../ui/design';
 import { useState } from 'react';
-import type { Attachment, Expense, FoodEntry, Journey, Memory, Pose, Postcard, StoryPage, WalletDoc } from '../../db/schema';
+import type { Attachment, Expense, Journey, WalletDoc } from '../../db/schema';
 import { putMany } from '../../db/idb';
 import { defaultJourneySettings } from '../../db/repo';
 import { collectAll, entriesOf } from '../../lib/backupIo';
 import { remapAsNew, type Dataset } from '../../lib/backup';
-import { useArtwork } from "../../ui/art";
 import { componentDesign } from '../../lib/design';
 import { useApp } from '../../ui/app-context';
-import { LayerPreview } from "../../ui/LayerEditor";
 import { getArtwork } from '../../lib/artwork';
 import { hasSensitiveShare, makeShare, parseShare, selectShareData, shareSize, SHARE_LIMIT, type ShareMode, type ShareSelection } from '../../lib/share';
 import { t } from '../../lib/i18n';
 import { downloadBlob } from '../../lib/util';
 import { APP_VERSION } from '../../ui/UpdateNotice';
-import { BlobImg, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
+import { Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 
 const DEFAULT: ShareSelection = { design: true, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false, capsules: false };
@@ -75,7 +74,7 @@ export function ShareExport() {
     finally { setBusy(false); }
   };
   return <div className="page stack">
-    <PageHeader title={t('Chia sẻ cá nhân')} back={`/j/${journey.id}/features`} />
+    <PageHeader title={<FeatureDesignTitle target="library:share" label={t('Chia sẻ cá nhân')} />} back={`/j/${journey.id}/features`} />
     <p className="small">{t('Gửi đường dẫn ứng dụng cùng tệp .changshare. Đây là bản sao chia sẻ, khác với bản sao lưu.')}</p>
     <p className="small">{t('Mặc định tệp loại trừ ví, thanh toán và két riêng tư. Hãy kiểm tra nội dung đã chọn.')}</p>
     {Object.entries(options).map(([id, label]) => <label key={id}><input type="checkbox" disabled={busy} checked={selected[id as keyof ShareSelection]} onChange={(event: any) => {
@@ -153,51 +152,14 @@ export function ShareImport() {
   </div>;
 }
 
-export function SharedJourney({ tab, detail }: { tab?: string; detail?: string }) {
-  const { journey, days, activities, places } = useJourney();
-  const memories = useStore<Memory>('memories', journey.id);
-  const poses = useStore<Pose>('poses', journey.id);
-  const pages = useStore<StoryPage>('storypages', journey.id);
-  const food = useStore<FoodEntry>('food', journey.id);
-  const postcards = useStore<Postcard>('postcards', journey.id);
+export function SharedJourney({ tab }: { tab?: string }) {
+  const { journey } = useJourney();
   const docs = useStore<WalletDoc>('docs', journey.id);
   const attachments = useStore<Attachment>('attachments', journey.id);
   const expenses = useStore<Expense>('expenses', journey.id);
-  const artwork = useArtwork();
   const base = `/j/${journey.id}`;
   return <div className="page stack">
     <PageHeader title={journey.title} sub={t('Chỉ xem')} back={base} />
-    {tab === 'features' && <>
-      <div className="seg">
-        <button onClick={() => go(`${base}/storybook`)}>{t('Storybook')}</button>
-        <button onClick={() => go(`${base}/memories/book`)}>{t('Memory Book')}</button>
-        <button onClick={() => go(`${base}/memories/gallery`)}>{t('Gallery')}</button>
-        <button onClick={() => go(`${base}/memories/keepsakes`)}>{t('Keepsakes')}</button>
-        <button onClick={() => go(`${base}/food`)}>{t('Food Passport')}</button>
-        <button onClick={() => go(`${base}/postcards`)}>{t('Bưu thiếp')}</button>
-        <button onClick={() => go(`${base}/capsules`)}>{t('Hộp thời gian')}</button>
-      </div>
-      {journey.settings.countdownStickerBlobId && <button className="btn" onClick={() => go(`${base}/magic`)}>{t('Chuyến bay kỳ diệu của Chang')}</button>}
-      {!!(journey.settings.music?.playlists.length || journey.settings.music?.ambience) && <button className="btn" onClick={() => go(`${base}/music`)}>{t('Xưởng âm nhạc')}</button>}
-      {pages.map(page => <LayerPreview key={page.id} bg={{ assetId: page.bgAssetId, aspect: artwork.assets[page.bgAssetId] ? 1 / artwork.assets[page.bgAssetId].aspect : 1.4 }} layers={page.layers} />)}
-      {food.map(item => <article key={item.id} className="card"><h3>{item.dish}</h3><p>{item.place}</p><p>{item.notes}</p>{item.photoBlobIds.map(id => <BlobImg id={id} key={id} className="share-image" />)}</article>)}
-      {postcards.map(item => <article key={item.id} className="card">{item.layers ? <LayerPreview bg={{ assetId: item.templateId, aspect: .7 }} layers={item.layers} /> : item.blobId && <BlobImg id={item.blobId} className="share-image" />}<p>{item.message}</p></article>)}
-      {memories.map(memory => <article key={memory.id} className="card"><h3>{memory.title}</h3><p>{memory.body}</p>{memory.photoBlobIds.map(id => <BlobImg id={id} key={id} className="share-image" />)}</article>)}
-    </>}
-    {tab === 'journey' && days.filter(day => !detail || detail === day.id).map(day => (
-      <article className="card stack-s" key={day.id}>
-        <h3>{day.title}</h3><p>{day.date} {day.subtitle}</p>{day.notes && <p>{day.notes}</p>}
-        {activities.filter(item => item.dayId === day.id).map(item => <div className="card" key={item.id}>
-          <b>{item.start} {item.title}</b>
-          {item.nameZh && <p lang="zh">{item.nameZh} {item.pinyin}</p>}
-          {item.descriptionVi && <p>{item.descriptionVi}</p>}
-          {item.notes && <p>{item.notes}</p>}
-          {item.photoBlobIds.map(id => <BlobImg id={id} key={id} className="share-image" />)}
-        </div>)}
-      </article>
-    ))}
-    {tab === 'map' && places.map(place => <article className="card" key={place.id}><h3>{place.name}</h3><p>{place.nameZh}</p><p>{place.addressZh}</p></article>)}
-    {tab === 'pose' && poses.map(pose => <article className="card" key={pose.id}><h3>{pose.title}</h3><p>{pose.description}</p>{[pose.notes, pose.hands, pose.body, pose.camera, pose.framing, pose.lighting].filter(Boolean).map((text, i) => <p key={i}>{text}</p>)}{pose.refBlobIds.map(id => <BlobImg id={id} key={id} className="share-image" />)}</article>)}
     {tab === 'wallet' && (docs.length || expenses.length ? <>
       {docs.map(doc => <article className="card stack-s" key={doc.id}><h3>{doc.title}</h3>
         {attachments.filter(att => doc.attachmentIds?.includes(att.id)).map(att => <SharedAttachment key={att.id} att={att} />)}
