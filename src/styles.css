@@ -905,6 +905,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .journey-root .section-title, .journey-root .card h4, .journey-root .glass-card h4, .journey-root .day-card-num { color: var(--accent); }
 .journey-root .hero-kicker { color: var(--accent) !important; }
 .journey-root .feat-l, .journey-root .countdown-card .countdown, .journey-root .gold-timeline.v13 .tl-title { color: var(--text); }
+.journey-root:not(.theme-christmas-emerald) .countdown-card { background: var(--card); border-color: var(--card-border); box-shadow: var(--shadow); }
+.journey-root:not(.theme-christmas-emerald) .feat-ic.line { background: var(--nav-active); color: var(--accent); box-shadow: inset 0 0 0 1px var(--card-border); }
 .journey-root .library-banner { background: linear-gradient(125deg, var(--accent2), var(--card) 70%); border-color: var(--card-border); color: var(--text); }
 .journey-root .library-ic, .journey-root .pose-row-ic { background: var(--nav-active); color: var(--text); }
 .journey-root .sleigh-rail-done { background: var(--accent) !important; box-shadow: var(--glow); }

@@ -136,6 +136,14 @@ try {
   await p.keyboard.press('ArrowLeft');
   await route(p, origin, tripPath);
   await p.locator('.sleigh-countdown img').waitFor();
+  assert.equal(await p.locator('.countdown-card').evaluate(card => {
+    const probe = document.createElement('span');
+    probe.style.backgroundColor = 'var(--card)';
+    card.appendChild(probe);
+    const match = getComputedStyle(card).backgroundColor === getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return match;
+  }), true, 'countdown uses the current seasonal card surface');
   assert.equal(await p.locator('.sleigh-countdown img').evaluate(img => img.style.opacity), '0.95');
   console.log('✔ Tree pointer edits, sticker, and mixed seasonal effects');
 
