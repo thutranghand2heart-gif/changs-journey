@@ -31,8 +31,9 @@ try {
   const launcher = [
     '@echo off', 'setlocal', 'set "CHANG_LAUNCHER=%~f0"',
     `powershell.exe -NoLogo -NoProfile -STA -Command "${bootstrap}"`,
-    'if errorlevel 1 pause',
-    'exit /b %errorlevel%', marker,
+    'set "CHANG_EXIT=%errorlevel%"',
+    'if not "%CHANG_EXIT%"=="0" pause',
+    'exit /b %CHANG_EXIT%', marker,
     chunk(script) + '|\r\n' + chunk(bundle),
   ].join('\r\n') + '\r\n';
   writeFileSync(output, launcher);
