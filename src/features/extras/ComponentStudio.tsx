@@ -1,3 +1,4 @@
+import { officialForComponent, officialUrl } from '../../lib/officialArt';
 import { useEffect, useRef, useState } from 'react';
 import { LuImage, LuMaximize2, LuMove, LuPenLine } from 'react-icons/lu';
 import type { BlobRecord, ComponentDesign, DesignMap, Journey } from '../../db/schema';
@@ -26,6 +27,7 @@ export function ComponentStudio() {
   const [scope, setScope] = useState<Scope>('component');
   const [target, setTarget] = useState('documents');
   const [draft, setDraft] = useState<ComponentDesign | null>(null);
+  const officialArt = officialForComponent(target);
   const [history, setHistory] = useState<ComponentDesign[]>([]);
   const [future, setFuture] = useState<ComponentDesign[]>([]);
   function remember(design: ComponentDesign) {
@@ -90,7 +92,7 @@ export function ComponentStudio() {
       const preview = await createImageBitmap(file);
       preview.close();
       const blob = await saveFileAsBlob(file, file.name);
-      change({ blobId: blob.id });
+      change({ blobId: blob.id, official: undefined });
     } catch { toast(t('Không đọc được ảnh.')); }
   };
   const pickAsset = async (assetId: string) => {
@@ -248,6 +250,9 @@ export function ComponentStudio() {
     {!draft ? <button className="btn small" onClick={() => startEditing(map[target] ?? {})}><LuPenLine size={16} /> {t('edit')}</button> : <>
       <div className="row wrap gap-s">
         <button className="btn small" onClick={importImage}>{t('Nhập ảnh')}</button>
+        {officialArt && <button className={`btn small official-pick ${draft.official === officialArt.id ? 'on' : ''}`} aria-pressed={draft.official === officialArt.id} onClick={() => change({ official: officialArt.id })}>
+          <img src={officialUrl(officialArt.id, 'thumb')} alt="" width={22} height={22} /> {t('Artwork chính thức')}</button>}
+        {officialArt && draft.official && draft.blobId && <button className="btn small ghost" onClick={() => change({ official: undefined })}>{t('Dùng lại ảnh của tôi')}</button>}
         <label className="toggle-row"><input type="checkbox" checked={!!draft.lockRatio} onChange={(event: any) => change({ lockRatio: event.target.checked })} /> {t('Khóa tỷ lệ')}</label>
         </div>
       <details className="design-advanced" key={target} open={target.startsWith('card:') || undefined}>

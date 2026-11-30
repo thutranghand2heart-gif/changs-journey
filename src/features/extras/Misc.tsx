@@ -2,7 +2,7 @@ import { useApp } from '../../ui/app-context';
 import { SeasonalSky } from '../../art/SeasonalSky';
 import { useContext, useMemo, useRef, useState } from 'react';
 import type { FoodEntry, Memory, ThemeId, TreeDesign, WalletDoc } from '../../db/schema';
-import { saveFileAsBlob, updateJourneySettings } from '../../db/repo';
+import { saveFileAsBlob, saveSettings, updateJourneySettings } from '../../db/repo';
 import { Confirm, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 import { search } from '../../lib/search';
@@ -13,7 +13,8 @@ import { useCt } from '../../ui/contentTx';
 import { DesignButton, DesignEditControl, useComponentDesign, FeatureDesignTitle } from '../../ui/design';
 import { ComponentStudio } from './ComponentStudio';
 import { JourneyTree } from '../../art/TreeArt';
-import { ArtIcon } from '../../ui/art';
+import { ArtIcon, useArtUrl } from '../../ui/art';
+import { isOfficialArt, officialName, officialTrees, officialUrl } from '../../lib/officialArt';
 import { LuMusic, LuBookHeart, LuImages, LuBookOpen, LuFrame, LuGift, LuPenLine, LuMail, LuHourglass, LuSparkles, LuDownload, LuUtensils, LuReceipt, LuPlane, LuTrainFront, LuCloudSun, LuListChecks, LuLanguages, LuPhone, LuGlobe, LuSearch, LuSnowflake, LuPalette, LuImage, LuLock, LuArchive, LuWifiOff, LuCalendarDays, LuMapPin, LuHeart, LuFileText, LuMove, LuMaximize2 } from 'react-icons/lu';
 
 type Feat = [label: string, path: string, art: string | null, Icon: any];
@@ -252,6 +253,29 @@ function StickerSettings() {
   );
 }
 
+/** Which tree artwork this trip shows (V1.4.2). Choosing an official tree never deletes the trip's own image. */
+function TreeSource({ draft, onPick }: { draft: TreeDesign; onPick: (patch: Partial<TreeDesign>) => void }) {
+  const { settings: global } = useApp();
+  const pack = useArtUrl('tree', 'thumb');
+  const { url: own } = useBlobUrl(draft.blobId);
+  const current = isOfficialArt(draft.official) ? draft.official : draft.official === 'pack' ? 'pack' : draft.blobId ? 'own' : 'default';
+  const options: { key: string; label: string; thumb: string | null; patch: Partial<TreeDesign> }[] = [
+    ...officialTrees().map(art => ({ key: art.id, label: officialName(art.id), thumb: officialUrl(art.id, 'thumb'), patch: { official: art.id } })),
+    { key: 'pack', label: pack ? t('Cây thông trong bộ sưu tập của bạn') : t('Cây thông vẽ sẵn'), thumb: pack, patch: { official: 'pack' } },
+    ...(draft.blobId ? [{ key: 'own', label: t('Ảnh bạn đã nhập'), thumb: own, patch: { official: undefined } }] : []),
+  ];
+  return <div className="stack-s tree-source">
+    <p className="small"><b>{t('Artwork cây thông')}</b>{current === 'default' && <span className="muted"> · {t('đang dùng mặc định')}</span>}</p>
+    <div className="tree-source-grid" role="radiogroup" aria-label={t('Artwork cây thông')}>
+      {options.map(option => <button key={option.key} type="button" role="radio" aria-checked={current === option.key} className={`tree-source-pick ${current === option.key ? 'on' : ''}`} onClick={() => onPick(option.patch)}>
+        {option.thumb ? <img src={option.thumb} alt="" draggable={false} /> : <span className="tree-source-ph">🎄</span>}
+        <span>{option.label}</span>
+      </button>)}
+    </div>
+    <label className="toggle-row small"><input type="checkbox" checked={global?.christmasTree === 'tree-wanderlust'} onChange={(e: any) => saveSettings({ christmasTree: e.target.checked ? 'tree-wanderlust' : undefined })} /> {t('Dùng Tree of Wanderlust làm cây mặc định cho chủ đề Christmas (chuyến đi chưa chọn cây riêng)')}</label>
+  </div>;
+}
+
 /**
  * Tree artwork editor (V1.4.1). Draft edits stay in the preview until Lưu; Hủy drops them; Hoàn tác walks back one step at a
  * time; Đặt lại returns to the theme default. The preview shows either the whole artwork or a phone-shaped simulation of the
@@ -291,7 +315,7 @@ function TreePlacement() {
       const bitmap = await createImageBitmap(file);
       bitmap.close();
       const blob = await saveFileAsBlob(file, file.name, j.id);
-      update({ blobId: blob.id });
+      update({ blobId: blob.id, official: undefined });
     } catch {
       toast(t('Không đọc được ảnh.'));
     }
@@ -363,6 +387,7 @@ function TreePlacement() {
           }} onPointerUp={() => { resize.current = null; }} onPointerCancel={() => { resize.current = null; }}><LuMaximize2 size={15} /></button>}
         </div>
         <p className="xsmall muted">{t('Kéo một ngón để di chuyển, chụm hai ngón để phóng to/thu nhỏ, kéo tay nắm góc để đổi kích thước.')}</p>
+        <TreeSource draft={draft} onPick={patch => update(patch)} />
         <Field label={t('Vị trí hiển thị')}><select value={draft.placement ?? ''} onChange={(e: any) => update({ placement: e.target.value || undefined })}>
           <option value="">{t('Mặc định')}</option>
           <option value="hero">{t('Chỉ phần đầu trang chủ')}</option>
@@ -383,7 +408,7 @@ function TreePlacement() {
         <Field label={`${t('Vị trí dọc')} · ${draft.dy ?? 0}%`}><input type="range" min="-70" max="70" value={draft.dy ?? 0} onChange={(e: any) => update({ dy: Number(e.target.value) })} /></Field>
         <Field label={`${t('Độ trong suốt')} · ${pct(draft.opacity)}`}><input type="range" min=".15" max="1" step=".05" value={draft.opacity ?? 1} onChange={(e: any) => update({ opacity: Number(e.target.value) })} /></Field>
         <div className="tree-actions">
-          <button className="btn small" onClick={image}>{t('Thay ảnh')}</button>
+          <button className="btn small" onClick={image}>{t('Nhập ảnh của bạn')}</button>
           <button className="btn small ghost" onClick={() => { push(draft); setDraft({}); }}>{t('Đặt lại')}</button>
           <button className="btn small ghost" disabled={!history.length} onClick={() => { setDraft(history[history.length - 1]); setHistory(history.slice(0, -1)); }}>{t('Hoàn tác')}</button>
           <button className="btn small ghost" onClick={() => setDraft(null)}>{t('cancel')}</button>

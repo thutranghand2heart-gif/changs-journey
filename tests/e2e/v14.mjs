@@ -147,16 +147,16 @@ try {
     if (placement === 'home') {
       // scrolls with the content (not pinned): its page position moves when the window scrolls
       const before = await p.locator(target).evaluate(el => el.getBoundingClientRect().top);
-      await p.evaluate(() => scrollTo(0, 300));
+      await p.evaluate(() => document.getElementById('root').scrollTo(0, 300));
       const after = await p.locator(target).evaluate(el => el.getBoundingClientRect().top);
       assert.ok(before - after > 200, 'scroll-with-content tree moves with the page');
-      await p.evaluate(() => scrollTo(0, 0));
+      await p.evaluate(() => document.getElementById('root').scrollTo(0, 0));
     }
     if (placement === 'journey') {
       const before = await p.locator(target).evaluate(el => el.getBoundingClientRect().top);
-      await p.evaluate(() => scrollTo(0, 300));
+      await p.evaluate(() => document.getElementById('root').scrollTo(0, 300));
       assert.equal(await p.locator(target).evaluate(el => el.getBoundingClientRect().top), before, 'fixed backdrop stays put');
-      await p.evaluate(() => scrollTo(0, 0));
+      await p.evaluate(() => document.getElementById('root').scrollTo(0, 0));
     }
     if (placement !== 'hero') {
       assert.equal(await p.locator(target).evaluate(el => getComputedStyle(el).position), placement === 'home' ? 'absolute' : 'fixed');

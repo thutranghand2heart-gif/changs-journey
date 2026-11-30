@@ -1,3 +1,4 @@
+import { isOfficialArt, officialUrl } from '../lib/officialArt';
 import { createContext, useContext, type ReactNode } from 'react';
 import { LuPenLine } from 'react-icons/lu';
 import { t } from '../lib/i18n';
@@ -25,7 +26,8 @@ export function designStyle(design: ComponentDesign) {
 }
 
 export function DesignVisual({ design, fallback }: { design: ComponentDesign; fallback: ReactNode }) {
-  const { url } = useBlobUrl(design.blobId);
+  const { url: own } = useBlobUrl(isOfficialArt(design.official) ? undefined : design.blobId);
+  const url = isOfficialArt(design.official) ? officialUrl(design.official) : own;
   if (!url && !design.width && !design.height && !design.rotation && !design.x && !design.y && design.opacity === undefined) return <>{fallback}</>;
   return <span className="design-visual" style={{
     width: design.width, height: design.height, opacity: design.opacity,

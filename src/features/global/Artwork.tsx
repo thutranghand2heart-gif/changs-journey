@@ -4,6 +4,9 @@ import { Confirm, PageHeader, Sheet, pickFiles, useToast } from '../../ui/core';
 import { ArtImg, useArtwork } from '../../ui/art';
 import { GROUP_LABEL, importArtworkPack, removeAllArtwork, replaceAsset, restoreDefault, type ArtAsset, type ArtGroup } from '../../lib/artwork';
 import { t } from '../../lib/i18n';
+import { OFFICIAL_ART, officialName, officialUrl } from '../../lib/officialArt';
+import { saveSettings } from '../../db/repo';
+import { useApp } from '../../ui/app-context';
 
 const ORDER: ArtGroup[] = ['tree', 'globe', 'cover', 'page', 'icon', 'frame', 'postcard', 'charm'];
 
@@ -43,6 +46,7 @@ export function ArtworkPage({ designJourneyId }: { designJourneyId?: string }) {
           </div>
           {list.length > 0 && <p className="xsmall muted">{t('{0} artwork trên máy.', list.length)}</p>}
         </section>
+        <OfficialCollection />
         {!list.length && <p className="muted center">{t('Chưa có artwork. Khi chưa nhập, ứng dụng dùng hình vẽ mặc định.')}</p>}
         {ORDER.map((g) => {
           const items = list.filter((a) => a.group === g);
@@ -95,4 +99,21 @@ function AssetSheet({ a, onClose }: { a: ArtAsset; onClose: () => void }) {
       </div>
     </Sheet>
   );
+}
+
+/** Official artwork bundled with the app (V1.4.2): always available offline, never replaces the owner's own images. */
+function OfficialCollection() {
+  const { settings } = useApp();
+  return <section className="card stack-s" data-testid="official-art">
+    <h3>{t('Christmas Collection · Artwork chính thức')}</h3>
+    <p className="xsmall muted">{t('Có sẵn trong ứng dụng và dùng được offline. Chọn chúng trong Xưởng thiết kế; ảnh bạn đã nhập vẫn được giữ lại.')}</p>
+    <div className="official-grid">
+      {Object.values(OFFICIAL_ART).map(art => <figure key={art.id} className="official-item">
+        <img src={officialUrl(art.id, 'thumb')} alt={officialName(art.id)} style={{ aspectRatio: String(art.aspect) }} draggable={false} />
+        <figcaption><b>{officialName(art.id)}</b><span className="xsmall muted">{art.category === 'tree' ? t('Cây thông') : art.component === 'immigration' ? t('Thẻ nhập cảnh') : t('Khẩn cấp')} · {art.width}×{art.height}</span>
+          <a className="xsmall" href={officialUrl(art.id, 'orig')} target="_blank" rel="noopener">{t('Xem ảnh gốc')}</a></figcaption>
+        {art.category === 'tree' && <label className="toggle-row xsmall"><input type="checkbox" checked={settings?.christmasTree === art.id} onChange={(e: any) => saveSettings({ christmasTree: e.target.checked ? art.id : undefined })} /> {t('Mặc định cho chủ đề Christmas')}</label>}
+      </figure>)}
+    </div>
+  </section>;
 }

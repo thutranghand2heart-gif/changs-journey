@@ -32,6 +32,9 @@ function decodeEscapes(t) {
 }
 const SELF = new Set(['scripts/check-repo.mjs', 'privacy-fingerprints.json']);
 const allowedBinary = [/^public\/icons\//, /^tests\/fixtures\/ticket\.(png|pdf|svg)$/, /^dist\/icons\//]; // generated artwork + synthetic test ticket
+// V1.4.2: the three decorative artworks the owner explicitly approved for the public app (exact names only)
+const officialArt = /^(public|dist)\/art\/(original\/(tree-wanderlust|sticker-immigration|sticker-emergency)\.png|(tree-wanderlust|sticker-immigration|sticker-emergency)(-thumb)?\.webp)$/;
+allowedBinary.push(officialArt);
 const allowedImportFile = /^tests\/fixtures\/demo-[\w-]+\.changjourney\.json$/; // fictional demo journey
 const binary = /\.(png|jpe?g|heic|heif|webp|gif|pdf|mov|mp4|mp3|m4a|aac|wav|ogg|flac|zip|changbackup|changshare|changpreset|sqlite|db)$/i;
 const secretPatterns = [
@@ -97,7 +100,7 @@ if (distDir) {
   const sw = readFileSync(join(distDir, 'sw.js'), 'utf8');
   const shell = sw.match(/const SHELL = \[([^\]]*)\]/)?.[1] ?? '';
   for (const u of shell.split(',').map((s) => s.trim().replace(/^'|'$/g, '')).filter(Boolean))
-    if (!/^\.\/(|index\.html|app\.js|app\.css|manifest\.webmanifest|icons\/[\w.-]+\.(png|svg))$/.test(u)) problems.push(`dist/sw.js: unexpected precached asset ${u}`);
+    if (!/^\.\/(|index\.html|app\.js|app\.css|manifest\.webmanifest|icons\/[\w.-]+\.(png|svg)|art\/(tree-wanderlust|sticker-immigration|sticker-emergency)(-thumb)?\.webp)$/.test(u)) problems.push(`dist/sw.js: unexpected precached asset ${u}`);
   if (!distFiles.length) problems.push(`${distDir}: build output missing`);
 }
 

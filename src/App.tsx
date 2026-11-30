@@ -89,6 +89,8 @@ export function App() {
 function Router() {
   const r = useRoute();
   useEffect(() => {
+    // the app scrolls inside #root (below the safe area), not the window
+    document.getElementById('root')?.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }, [r.join('/')]);
   const [a, b, c, d, e] = r;

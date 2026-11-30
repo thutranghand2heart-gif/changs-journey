@@ -9,7 +9,7 @@ const browser = process.env.TEST_BROWSER === 'webkit'
   ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE || undefined })
   : await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const errors = [];
-const SAFE = ':root{--safe-t:59px!important;--safe-b:34px!important}';
+const SAFE = ':root{--sys-t:59px!important;--safe-t:59px!important;--safe-b:34px!important}';
 const route = (page, hash) => page.goto(new URL('#' + hash, origin).href);
 const trip = '/j/demo-journey';
 let steps = 0;
@@ -36,25 +36,42 @@ async function importDemo(page) {
   await page.locator('.opening').waitFor({ state: 'hidden' });
 }
 const rect = (page, selector) => page.locator(selector).first().evaluate(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; });
+function wav() {
+  const buffer = Buffer.alloc(44 + 8000 * 6 * 2);
+  buffer.write('RIFF', 0); buffer.writeUInt32LE(buffer.length - 8, 4); buffer.write('WAVEfmt ', 8);
+  buffer.writeUInt32LE(16, 16); buffer.writeUInt16LE(1, 20); buffer.writeUInt16LE(1, 22); buffer.writeUInt32LE(8000, 24);
+  buffer.writeUInt32LE(16000, 28); buffer.writeUInt16LE(2, 32); buffer.writeUInt16LE(16, 34); buffer.write('data', 36);
+  buffer.writeUInt32LE(buffer.length - 44, 40);
+  for (let i = 0; i < 8000 * 6; i++) buffer.writeInt16LE(Math.round(Math.sin(i / 8000 * 2 * Math.PI * 440) * 1200), 44 + i * 2);
+  return { name: 'tone.wav', mimeType: 'audio/wav', buffer };
+}
 const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 try {
   const { ctx, page } = await open(393, 852);
   await importDemo(page);
 
-  // 1 · status band is opaque and above content
-  await page.evaluate(() => scrollTo(0, 500));
-  const scrim = await page.locator('.status-scrim').evaluate(el => {
-    const style = getComputedStyle(el);
-    return { height: el.getBoundingClientRect().height, z: Number(style.zIndex), bg: style.backgroundColor };
+  // 1 · the only scroller starts at the safe area: content can never be drawn under the clock / Dynamic Island
+  await page.evaluate(() => document.getElementById('root').scrollTo(0, 500));
+  const shell = await page.evaluate(() => {
+    const root = document.getElementById('root');
+    const style = getComputedStyle(root);
+    const probes = [20, 120, 200, 300].map(x => document.elementFromPoint(x, 30));
+    return {
+      top: root.getBoundingClientRect().top, overflow: style.overflowY, scrolled: root.scrollTop,
+      windowScrolls: document.documentElement.scrollHeight > innerHeight + 1,
+      underStatus: probes.filter(el => el && root.contains(el) && !el.closest('.toasts, .update-banner')).map(el => el.className || el.tagName),
+    };
   });
-  assert.equal(scrim.height, 59);
-  assert.ok(scrim.z >= 900);
-  assert.ok(!/rgba\(.*, 0(\.\d+)?\)$/.test(scrim.bg) || scrim.bg.endsWith(', 1)'), 'status band is opaque: ' + scrim.bg);
-  ok('Status-bar band is opaque and stacked above scrolled content');
+  assert.equal(shell.top, 59);
+  assert.equal(shell.overflow, 'auto');
+  assert.ok(shell.scrolled > 400, 'content scrolls inside #root');
+  assert.equal(shell.windowScrolls, false, 'the window itself never scrolls');
+  assert.deepEqual(shell.underStatus, [], 'nothing from the content layer is under the status bar');
+  ok('Content scrolls only inside #root, which starts at safe-area-inset-top; decorations may extend above');
 
   // 2 · header: every control on one row, no floating pill, title right under it
-  await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => document.getElementById('root').scrollTo(0, 0));
   assert.equal(await page.locator('.design-mode-bar').count(), 0, 'no floating Edit pill on Trip Home');
   const controls = await page.locator('.jhome-top > button, .jhome-top .lang-btn').evaluateAll(list => list.map(el => {
     const r = el.getBoundingClientRect();
@@ -69,18 +86,61 @@ try {
   assert.ok(title.top - top.bottom < 140, 'no large gap between header and title');
   ok('Trip Home header: six controls in one row under the status band, title close below');
 
-  // 3 · Music Studio is reachable from the header and explains an empty library
+  // 3 · Music Studio: header access, empty state, import → play (real playback) → reload keeps the library
   await page.getByTestId('open-music').click();
   await page.getByTestId('music-player').waitFor();
-  await page.getByTestId('music-import-empty').waitFor();
-  ok('Header music button opens Music Studio with an empty-library import action');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByTestId('music-import-empty').click()]);
+  await chooser.setFiles(wav());
+  await page.getByRole('button', { name: 'Phát: tone', exact: true }).waitFor();
+  assert.ok(!(await page.locator('.music-live').count()), 'no "now playing" before sound starts');
+  await page.getByTestId('music-play').click();
+  await page.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
+  const played = await page.waitForFunction(() => {
+    const live = document.querySelector('.music-live');
+    return live && live.textContent.length > 0;
+  });
+  assert.ok(played);
+  await page.getByTestId('music-play').click();
+  await page.getByRole('button', { name: 'Phát', exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole('button', { name: 'Phát: tone', exact: true }).waitFor();
+  ok('Music Studio: header access, import a WAV, real play/pause, library restored after reload');
+
+  // 3b · official artwork: stickers on Trip Home by default, tree selectable, files served for offline use
+  await route(page, trip);
+  await page.locator('.quick .official-sticker').first().waitFor();
+  const stickers = await page.locator('.quick .official-sticker').evaluateAll(list => list.map(img => ({ src: img.getAttribute('src'), w: img.naturalWidth, ok: img.complete })));
+  assert.deepEqual(stickers.map(x => x.src), ['./art/sticker-immigration.webp', './art/sticker-emergency.webp']);
+  assert.ok(stickers.every(x => x.ok && x.w > 300), 'stickers decoded');
+  await route(page, trip + '/appearance');
+  const tree = page.getByTestId('tree-placement');
+  await tree.getByRole('button').first().click();
+  await tree.getByRole('radio', { name: /Tree of Wanderlust/ }).click();
+  await tree.locator('select').first().selectOption('hero');
+  await tree.getByRole('button', { name: 'Lưu', exact: true }).click();
+  await page.getByText('Đã lưu cây thông.').waitFor();
+  await page.reload();
+  await route(page, trip);
+  const art = page.locator('[data-official="tree-wanderlust"] img').first();
+  await art.waitFor();
+  const fit = await art.evaluate(img => ({ fit: getComputedStyle(img).objectFit, w: img.naturalWidth, h: img.naturalHeight, box: img.getBoundingClientRect().width / img.getBoundingClientRect().height }));
+  assert.equal(fit.fit, 'contain', 'never cropped');
+  assert.equal(fit.w, 1003);
+  assert.equal(fit.h, 1568);
+  const offline = await page.evaluate(async () => {
+    const keys = await caches.keys();
+    for (const key of keys) if (await (await caches.open(key)).match('./art/tree-wanderlust.webp')) return true;
+    return keys.length === 0 ? 'no-sw' : false;
+  });
+  assert.ok(offline === true || offline === 'no-sw', 'official tree precached for offline use');
+  ok('Official artwork: stickers by default, Tree of Wanderlust chosen and kept after reload, contain-fit, precached');
 
   // 4 · every primary tab scrolls its last content clear of the navigation
   for (const tab of ['', '/journey', '/map', '/pose', '/wallet']) {
     await route(page, trip + tab);
     await page.locator('.tabbar').waitFor();
     await page.waitForTimeout(300);
-    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.evaluate(() => { const r = document.getElementById('root'); r.scrollTo(0, r.scrollHeight); });
     await page.waitForTimeout(200);
     const nav = await rect(page, '.tabbar');
     const last = await page.evaluate(() => {
@@ -104,7 +164,7 @@ try {
   assert.equal(await page.locator('.tabbar').count(), 0, 'tab bar hidden while editing');
   const after = await rect(page, '.hero-title');
   assert.ok(Math.abs(after.top - before.top) <= 1, 'entering Edit Mode does not move the page');
-  await page.evaluate(() => scrollTo(0, 500));
+  await page.evaluate(() => document.getElementById('root').scrollTo(0, 500));
   const toolbar = await rect(page, '.edit-toolbar');
   const pencils = await page.locator('.design-pencil').evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }));
   assert.ok(pencils.length > 3);
@@ -133,7 +193,7 @@ try {
   await ctx.close();
 
   // 7 · responsive sweep: no horizontal overflow, header fits, at every iPhone width
-  for (const width of [320, 375, 390, 393, 402, 414, 428, 440]) {
+  for (const width of [320, 375, 390, 393, 402, 414, 428, 430, 440]) {
     const { ctx: c, page: p } = await open(width);
     await importDemo(p);
     for (const tab of ['', '/journey', '/map', '/pose', '/wallet', '/music', '/appearance']) {

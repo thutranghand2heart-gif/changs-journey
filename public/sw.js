@@ -2,7 +2,9 @@
 const VERSION = '__BUILD__';
 const APP_VERSION = '__APP_VERSION__';
 const CACHE = 'chang-shell-' + VERSION;
-const SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png', './icons/xmas-skyline-emblem.svg'];
+// V1.4.2: the three approved official artworks (display + thumbnail) are precached for offline use; originals load on demand.
+const SHELL = ['./', './index.html', './app.js', './app.css', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon-maskable-512.png', './icons/xmas-skyline-emblem.svg',
+  './art/tree-wanderlust.webp', './art/tree-wanderlust-thumb.webp', './art/sticker-immigration.webp', './art/sticker-immigration-thumb.webp', './art/sticker-emergency.webp', './art/sticker-emergency-thumb.webp'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

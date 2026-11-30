@@ -43,6 +43,8 @@ export interface TreeDesign {
   blobId?: ID;
   /** hero = top of Trip Home · journey = fixed backdrop on every tab · home = scrolls with Trip Home · none = hidden (V1.4.1) · fixed = legacy fixed on Trip Home */
   placement?: 'hero' | 'fixed' | 'home' | 'journey' | 'none';
+  /** bundled official tree (V1.4.2): 'tree-wanderlust'; 'pack' = the imported collection tree; unset = own image or default */
+  official?: string;
 }
 
 export interface EffectDesign {
@@ -59,6 +61,8 @@ export type SeasonalEffect = 'snow' | 'stars' | 'dust' | 'sakura' | 'flamboyant'
 export interface ComponentDesign {
   lockRatio?: boolean;
   blobId?: ID;
+  /** bundled official artwork id (V1.4.2); shown instead of blobId, which is kept so the owner can switch back */
+  official?: string;
   label?: string;
   width?: number;
   height?: number;
@@ -400,6 +404,8 @@ export interface WeatherSnapshot { journeyId: ID; city: string; fetchedAt: strin
 
 export interface GlobalSettings {
   id: 'global';
+  /** default Christmas Emerald tree when a trip has made no choice (V1.4.2): 'tree-wanderlust' or unset = collection tree */
+  christmasTree?: string;
   language: 'vi' | 'zh' | 'en' | 'ko';
   reducedMotion: 'system' | 'on' | 'off';
   performanceMode: boolean;

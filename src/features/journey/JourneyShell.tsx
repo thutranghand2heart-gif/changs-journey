@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { createContext, useContext, useState, type ReactNode } from 'react';
 import { LuHouse, LuBookOpen, LuMap, LuCamera, LuWallet } from 'react-icons/lu';
 import type { Activity, Day, Journey, Place } from '../../db/schema';
@@ -76,13 +77,16 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
       <DesignEditMode.Provider value={editing && !clean && data.journey.shareMode !== 'view'}>
       <JourneyArtwork.Provider value={s.sharedArtwork ? { id: 'artwork', assets: s.sharedArtwork } : null}>
       <div className={`journey-root theme-${s.theme} font-${s.fontStyle} ${editing ? 'is-editing' : ''}`} style={themeStyle(tk, s.fontStyle)}>
-        <div className="status-scrim" aria-hidden="true" />
-        {bg && primary && <BgLayer bg={bg} />}
-        {s.treeArt?.layer !== 'front' && treeLayer}
-        {/* V1.3: the celestial sky also on the other emerald pages (Home draws its own above the tree layer) */}
-        {!s.seasonal && SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
-        {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-doc' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} tab={tab} />}
-        {s.treeArt?.layer === 'front' && treeLayer}
+        {/* V1.4.2: decoration layers live outside the content scroller (#root), so they may extend under the status bar
+            while text and controls never can. Order: theme background · personal background · tree · effects. */}
+        {createPortal(<div className={`journey-backdrop theme-${s.theme}`} style={themeStyle(tk, s.fontStyle)} aria-hidden="true">
+          <div className="journey-bg" />
+          {bg && primary && <BgLayer bg={bg} />}
+          {s.treeArt?.layer !== 'front' && treeLayer}
+          {!s.seasonal && SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
+          {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-doc' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} tab={tab} />}
+          {s.treeArt?.layer === 'front' && treeLayer}
+        </div>, document.body)}
         <div className="journey-content">
           <JourneyMiniPlayer journeyId={id} hide={tab === 'music' || tab === 'wallet' || tab === 'travel-doc'} />
           {children(data)}

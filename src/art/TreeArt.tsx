@@ -1,4 +1,6 @@
-import type { Journey } from '../db/schema';
+import type { Journey, TreeDesign } from '../db/schema';
+import { OFFICIAL_ART, isOfficialArt, officialUrl, type OfficialArtId } from '../lib/officialArt';
+import { useApp } from '../ui/app-context';
 import { useBlobUrl } from '../ui/core';
 import { useArtUrl } from '../ui/art';
 import { ChristmasTree } from './Tree';
@@ -11,11 +13,34 @@ const LIGHTS: [number, number, number][] = [
 ];
 
 /** Official "Chang's Tree of Wanderlust" when imported; otherwise the built-in SVG tree. */
+/**
+ * Which tree to draw (V1.4.2), most specific first:
+ * trip choice of an official tree → trip's own image → trip choice "collection" → the owner's default Christmas tree
+ * → the imported collection tree → the vector tree. Choosing an official tree keeps the trip's own image (blobId).
+ */
+export function resolveTree(ta: TreeDesign, theme: string, globalDefault?: string): { official?: OfficialArtId; own: boolean } {
+  if (isOfficialArt(ta.official)) return { official: ta.official, own: false };
+  if (ta.official !== 'pack' && ta.blobId) return { own: true };
+  if (ta.official !== 'pack' && theme === 'christmas-emerald' && isOfficialArt(globalDefault)) return { official: globalDefault, own: false };
+  return { own: false };
+}
+
 export function JourneyTree({ journey: j, animate, lights }: { journey: Journey; animate: boolean; lights: boolean }) {
-  const official = useArtUrl('tree', 'disp');
+  const pack = useArtUrl('tree', 'disp');
   const ta = j.settings.treeArt ?? {};
-  const { url: custom } = useBlobUrl(ta.blobId);
-  const url = custom ?? official;
+  const { settings: global } = useApp();
+  const choice = resolveTree(ta, j.settings.theme, global?.christmasTree);
+  const { url: custom } = useBlobUrl(choice.own ? ta.blobId : undefined);
+  const officialSrc = choice.official ? officialUrl(choice.official) : null;
+  const url = officialSrc ?? custom ?? pack;
+  const official = !officialSrc && !custom ? pack : null;
+  if (choice.official) {
+    const art = OFFICIAL_ART[choice.official];
+    const transform = `translate(${ta.dx ?? 0}%, ${ta.dy ?? 0}%) scaleY(${ta.heightScale ?? 1})`;
+    return <div className={`tree-art tree-official ${animate ? 'animated' : ''}`} style={{ transform, opacity: ta.opacity, aspectRatio: String(art.aspect) }} data-testid="tree-art" data-official={art.id}>
+      <img src={officialSrc!} alt="" draggable={false} decoding="async" width={art.width} height={art.height} />
+    </div>;
+  }
   if (!url && Object.keys(ta).length === 0) return <ChristmasTree animate={animate} lights={lights} />;
   const transform = `translate(${ta.dx ?? 0}%, ${ta.dy ?? 0}%) scaleY(${ta.heightScale ?? 1})`;
   return (

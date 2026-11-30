@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from 'react';
 import {
-  LuArrowLeft, LuSearch, LuPalette, LuMusic2, LuWallet, LuPhone, LuCopy, LuBookOpen, LuReceipt, LuUtensils, LuLanguages, LuListChecks,
+  LuArrowLeft, LuSearch, LuPalette, LuMusic2, LuWallet, LuCopy, LuBookOpen, LuReceipt, LuUtensils, LuLanguages, LuListChecks,
   LuCar, LuCloudSun, LuSparkles, LuLayoutGrid, LuHeart, LuPlane, LuCalendar, LuTrainFront,
   LuPenLine,
 } from 'react-icons/lu';
@@ -19,6 +19,8 @@ import { smartToday } from '../../lib/today';
 import { copyText } from '../../lib/util';
 import { fmtShort } from '../../lib/time';
 import { fmtRange } from '../../lib/dateRange';
+import { officialUrl, type OfficialArtId } from '../../lib/officialArt';
+import { resolveTree } from '../../art/TreeArt';
 import { updateJourneySettings } from '../../db/repo';
 import { tokensFor } from '../../lib/themes';
 import { hotelOf } from '../../lib/wallet';
@@ -44,7 +46,9 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
   const isXmas = s.theme === 'christmas-emerald';
   const treeArt = useArtUrl('tree', 'thumb');
   const placement = s.treeArt?.placement;
-  const inHero = placement === 'hero' || (!placement && !!treeArt);
+  const { settings: globalSettings } = useApp();
+  const officialTree = resolveTree(s.treeArt ?? {}, s.theme, globalSettings?.christmasTree).official;
+  const inHero = placement === 'hero' || (!placement && (!!treeArt || !!officialTree));
   const showTree = (isXmas || !!placement) && placement !== 'none';
   const [opening, setOpening] = useState(() => !viewOnly && s.openingAnimation && !seenOpening.has(j.id) && !motionOff);
   const [ambienceOn, setAmbienceOn] = useState(isPlaying());
@@ -147,8 +151,8 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
 
         {!viewOnly && <section className="quick-row" aria-label={t('Truy cập nhanh')}>
           <HomeLink id="documents" path={`${base}/wallet`} label={t('Giấy tờ')} icon={<ArtIcon id="wallet" size={30} fallback={<LuWallet size={22} />} />} essential />
-          <HomeLink id="immigration" path={`${base}/travel-doc`} label={t('Thẻ nhập cảnh')} icon={<LuPlane size={22} />} essential />
-          <HomeLink id="emergency" path={`${base}/emergency`} label={t('Khẩn cấp')} icon={<LuPhone size={22} />} essential />
+          <HomeLink id="immigration" path={`${base}/travel-doc`} label={t('Thẻ nhập cảnh')} icon={<OfficialSticker id="sticker-immigration" />} essential />
+          <HomeLink id="emergency" path={`${base}/emergency`} label={t('Khẩn cấp')} icon={<OfficialSticker id="sticker-emergency" />} essential />
         </section>}
 
         {!viewOnly && docs.some(doc => doc.privacy === 'normal' && ['flight', 'train'].includes(doc.category)) && (
@@ -244,6 +248,11 @@ function flightLabel(doc: WalletDoc, start: string, end: string) {
   const direction = f?.direction && f.direction !== 'other' ? f.direction : f?.depDate && mid ? (f.depDate <= mid ? 'outbound' : 'return') : undefined;
   const name = direction === 'outbound' ? t('Chuyến bay đi') : direction === 'return' ? t('Chuyến bay về') : t('Chuyến bay');
   return [name, f?.flightNumber?.replace(/\s+/g, ' ').trim()].filter(Boolean).join(' · ');
+}
+
+/** Official sticker used as the default visual; an image the owner set in Design Studio still takes precedence. */
+function OfficialSticker({ id }: { id: OfficialArtId }) {
+  return <img className="official-sticker" src={officialUrl(id)} alt="" draggable={false} decoding="async" />;
 }
 
 function HomeLink({ id, path, label, icon, essential = false }: { id: string; path: string; label: string; icon: any; essential?: boolean }) {

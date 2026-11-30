@@ -22,6 +22,7 @@
   --sp: 16px;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   --safe-t: env(safe-area-inset-top, 0px);
+  --sys-t: env(safe-area-inset-top, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
   --safe-l: env(safe-area-inset-left, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
@@ -134,7 +135,7 @@ button.glass-card { cursor: pointer; text-align: left; }
 .img-ph { display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); color: var(--muted); min-width: 40px; min-height: 40px; border-radius: 10px; }
 
 /* ───────── Toasts ───────── */
-.toasts { position: fixed; left: 0; right: 0; top: calc(var(--safe-t) + 8px); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 9999; pointer-events: none; }
+.toasts { position: fixed; left: 0; right: 0; top: calc(var(--sys-t) + 8px); display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 9999; pointer-events: none; }
 .toast { pointer-events: auto; max-width: 92vw; background: rgba(20, 40, 34, 0.94); border: 1px solid var(--gold); color: var(--cream); padding: 10px 16px; border-radius: 999px; box-shadow: var(--shadow); font-size: 0.92rem; animation: toast-in 240ms ease-out; }
 .toast-warn { border-color: #e0b060; }
 .toast-err { border-color: #ff8a8a; background: rgba(70, 20, 26, 0.95); }
@@ -142,8 +143,8 @@ button.glass-card { cursor: pointer; text-align: left; }
 
 /* ───────── Sheets / modals ───────── */
 .sheet-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.5); z-index: 1000; display: flex; align-items: flex-end; justify-content: center; animation: fade 200ms; }
-.sheet { width: 100%; max-width: 680px; max-height: calc(100dvh - var(--safe-t) - 24px); display: flex; flex-direction: column; background: rgba(14, 46, 38, 0.92); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--card-border); border-bottom: none; border-radius: 24px 24px 0 0; padding-bottom: var(--safe-b); animation: sheet-up 260ms cubic-bezier(.2,.8,.2,1); color: var(--text); transition: transform 120ms; }
-.sheet-full { height: calc(100dvh - var(--safe-t) - 12px); }
+.sheet { width: 100%; max-width: 680px; max-height: calc(100dvh - var(--sys-t) - 24px); display: flex; flex-direction: column; background: rgba(14, 46, 38, 0.92); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); border: 1px solid var(--card-border); border-bottom: none; border-radius: 24px 24px 0 0; padding-bottom: var(--safe-b); animation: sheet-up 260ms cubic-bezier(.2,.8,.2,1); color: var(--text); transition: transform 120ms; }
+.sheet-full { height: calc(100dvh - var(--sys-t) - 12px); }
 .sheet-grip { padding: 8px 0 2px; display: flex; justify-content: center; touch-action: none; }
 .sheet-grip span { width: 40px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.35); }
 .sheet-head { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 18px; }
@@ -192,7 +193,7 @@ button.glass-card { cursor: pointer; text-align: left; }
 
 /* ───────── Journey Home ───────── */
 .jhome { position: relative; min-height: 100dvh; overflow: hidden; }
-.tree-stage { position: fixed; z-index: 0; top: calc(var(--safe-t) + 84px); bottom: 0; right: -22vw; width: 86vw; max-width: 640px; pointer-events: none; display: flex; align-items: flex-end; justify-content: flex-end; filter: drop-shadow(0 30px 40px rgba(0,0,0,0.45)); }
+.tree-stage { position: fixed; z-index: 0; top: calc(var(--sys-t) + 84px); bottom: 0; right: -22vw; width: 86vw; max-width: 640px; pointer-events: none; display: flex; align-items: flex-end; justify-content: flex-end; filter: drop-shadow(0 30px 40px rgba(0,0,0,0.45)); }
 @media (min-width: 700px) { .tree-stage { right: max(-120px, calc((100vw - 760px) / 2 - 140px)); width: 560px; } }
 .xmas-tree { height: 100%; width: 100%; }
 .xmas-tree.animated .tier { animation: tier-in 900ms cubic-bezier(.2,.8,.2,1) both; transform-origin: 230px 1000px; }
@@ -294,7 +295,7 @@ button.glass-card { cursor: pointer; text-align: left; }
 .doc-ic { font-size: 1.5rem; width: 40px; text-align: center; flex: none; }
 .details-box { white-space: pre-wrap; font-family: inherit; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 10px; margin: 0; }
 .viewer { position: fixed; inset: 0; z-index: 3000; background: #000; display: flex; flex-direction: column; color: #fff; }
-.viewer-bar { display: flex; align-items: center; gap: 4px; padding: calc(var(--safe-t) + 4px) calc(8px + var(--safe-r)) 4px calc(8px + var(--safe-l)); background: rgba(20,20,20,0.9); }
+.viewer-bar { display: flex; align-items: center; gap: 4px; padding: calc(var(--sys-t) + 4px) calc(8px + var(--safe-r)) 4px calc(8px + var(--safe-l)); background: rgba(20,20,20,0.9); }
 .viewer-body { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; display: flex; }
 .zoom-wrap { margin: auto; touch-action: pinch-zoom pan-x pan-y; }
 .zoom-wrap img { display: block; max-width: none; }
@@ -361,7 +362,7 @@ button.glass-card { cursor: pointer; text-align: left; }
 .stars button.on svg { fill: var(--accent); }
 .phrase { display: flex; flex-direction: column; gap: 2px; }
 .bigtext { position: fixed; inset: 0; z-index: 3500; background: var(--cream); color: #111; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: calc(var(--safe-t) + 40px) 24px calc(var(--safe-b) + 24px); text-align: center; }
-.bigtext-close { position: absolute; top: calc(var(--safe-t) + 8px); right: 12px; color: #111; }
+.bigtext-close { position: absolute; top: calc(var(--sys-t) + 8px); right: 12px; color: #111; }
 .bigtext-zh { font-size: clamp(2rem, 11vw, 4.2rem); line-height: 1.3; font-weight: 600; word-break: break-all; }
 .bigtext-py { font-size: 1.3rem; color: #6b5a2c; font-style: italic; }
 .bigtext-vi { font-size: 1.1rem; color: #333; }
@@ -398,7 +399,7 @@ button.glass-card { cursor: pointer; text-align: left; }
 .snowglobe { display: block; margin: 0 auto; width: 220px; background: none; border: none; cursor: pointer; }
 .globe-flake { animation: globe-fall 3.2s ease-in both; }
 @keyframes globe-fall { from { transform: translateY(-60px); opacity: 0; } 20% { opacity: 1; } }
-.sleigh { position: fixed; top: calc(var(--safe-t) + 18vh); left: -240px; z-index: 2500; animation: sleigh 5s linear forwards; pointer-events: none; }
+.sleigh { position: fixed; top: calc(var(--sys-t) + 18vh); left: -240px; z-index: 2500; animation: sleigh 5s linear forwards; pointer-events: none; }
 @keyframes sleigh { to { transform: translate(calc(100vw + 480px), -12vh); } }
 .magic-snow { position: fixed; inset: 0; pointer-events: none; z-index: 2400; }
 
@@ -433,7 +434,7 @@ body.no-scroll .tabbar { display: none; }
 .sheet-body { padding-bottom: calc(32px + var(--safe-b)); }
 
 /* update notice (v1.0.1) */
-.update-banner { position: fixed; z-index: 9000; left: 50%; transform: translateX(-50%); top: calc(var(--safe-t) + 8px); width: min(560px, calc(100vw - 24px)); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 16px; background: rgba(16, 59, 49, 0.96); border: 1px solid var(--gold); box-shadow: var(--shadow); font-size: 0.9rem; color: var(--cream); }
+.update-banner { position: fixed; z-index: 9000; left: 50%; transform: translateX(-50%); top: calc(var(--sys-t) + 8px); width: min(560px, calc(100vw - 24px)); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 14px; border-radius: 16px; background: rgba(16, 59, 49, 0.96); border: 1px solid var(--gold); box-shadow: var(--shadow); font-size: 0.9rem; color: var(--cream); }
 .update-banner span { flex: 1; }
 .version-tag { font-size: 0.75rem; color: var(--muted); text-align: center; }
 .lang-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--card-border); background: rgba(255,255,255,0.06); color: var(--text); cursor: pointer; font-size: 0.85rem; white-space: nowrap; }
@@ -498,7 +499,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 /* V1.1 — keep the top controls clear of the status bar / Dynamic Island, and the tree star below them */
 .jhome-inner { padding-top: calc(var(--safe-t) + 24px); }
 .global-inner { padding-top: calc(var(--safe-t) + 24px); }
-.tree-stage { top: calc(var(--safe-t) + 84px); }
+.tree-stage { top: calc(var(--sys-t) + 84px); }
 /* V1.1 — personal countdown sleigh */
 .sleigh-countdown { margin-top: 10px; }
 .sleigh-track { position: relative; width: 100%; touch-action: pan-y; }
@@ -999,10 +1000,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
    The window is the only vertical scroller; nothing else scrolls vertically on a page. */
 
 /* 1 · Status bar: content scrolls *under* an opaque band, never visibly through the clock / Dynamic Island. */
-.status-scrim { position: fixed; top: 0; left: 0; right: 0; height: var(--safe-t); z-index: 950; pointer-events: none;
-  background: var(--bg-deep, #061814); }
-.status-scrim::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 14px;
-  background: linear-gradient(var(--bg-deep, #061814), transparent); }
+
 
 /* 2 · Bottom navigation: readable surface + a fade under it, so text behind never reads through. */
 .journey-root .tabbar, .journey-root .edit-toolbar { background: color-mix(in srgb, var(--bg-deep, #061814) 90%, var(--bg, #103B31)); }
@@ -1047,8 +1045,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .transport-row .feature-tile span { text-wrap: balance; line-height: 1.25; }
 
 /* 5 · Tree artwork: no hard edges. Fixed backdrops fade out under the status band and the navigation. */
-.tree-stage { top: 0 !important; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 calc(var(--safe-t) + 70px), #000 calc(100% - 70px), transparent);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 calc(var(--safe-t) + 70px), #000 calc(100% - 70px), transparent); }
+.tree-stage { top: 0 !important; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 calc(var(--sys-t) + 70px), #000 calc(100% - 70px), transparent);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 calc(var(--sys-t) + 70px), #000 calc(100% - 70px), transparent); }
 .tree-stage .tree-art img { overflow: visible; }
 /* "Cuộn cùng nội dung": the tree belongs to the page and scrolls away with it. */
 .tree-stage.tree-home, .tree-stage-fit.tree-home { position: absolute !important; top: calc(var(--safe-t) + 40px) !important; bottom: auto !important; height: auto !important;
@@ -1120,3 +1118,48 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .tree-view-seg button { flex: 1 1 0; min-width: 0; font-size: .78rem; padding-inline: 6px; white-space: normal; line-height: 1.15; }
 .journey-root::after { background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg-deep, #061814) 96%, transparent) 50%); }
 .hotel-kicker { display: flex; align-items: center; gap: 6px; }
+
+/* ═══════════════════════════ V1.4.2 — one content scroller below the safe area ═══════════════════════════
+   The window never scrolls. #root is the only vertical scroller and starts exactly at safe-area-inset-top
+   (measured per device by env(), never a fixed number), so text, cards and controls cannot reach the clock or
+   Dynamic Island. Decoration layers (.journey-backdrop, a sibling of #root) may extend under the status bar.
+   Inside #root, --safe-t is 0; fixed overlays use --sys-t. */
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+#root { position: fixed; top: var(--sys-t); left: 0; right: 0; bottom: 0; z-index: 1; overflow-x: hidden; overflow-y: auto;
+  -webkit-overflow-scrolling: touch; overscroll-behavior-y: contain; min-height: 0; --safe-t: 0px; }
+body.no-scroll #root { overflow: hidden; }
+.journey-backdrop { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.journey-bg { position: absolute; inset: 0; background: radial-gradient(115% 85% at 75% 2%, var(--bg2), var(--bg) 74%, var(--bg-deep)); }
+.journey-root { background: transparent !important; min-height: 100%; }
+.journey-root .page, .jhome-inner { padding-top: 10px !important; }
+.jhome-inner { padding-top: 6px !important; }
+/* the fixed tree backdrop starts below the status bar and fades in, so the Dynamic Island never covers it */
+.journey-backdrop .tree-stage { top: var(--sys-t) !important;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 56px, #000 calc(100% - 80px), transparent);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 56px, #000 calc(100% - 80px), transparent); }
+
+/* V1.4.2 — official artwork */
+.tree-art.tree-official { height: 100%; max-width: 100%; margin-left: auto; }
+.tree-art.tree-official img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; overflow: visible;
+  /* soft feathered edges: the artwork's own night sky melts into the theme, no rectangular border */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 96%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent), linear-gradient(to bottom, transparent, #000 5%, #000 96%, transparent);
+  mask-composite: intersect; }
+/* fixed backdrop: the official tree hangs from just below the header, star fully visible, base never cropped */
+.journey-backdrop .tree-stage:has(.tree-official) { align-items: flex-start; }
+.journey-backdrop .tree-stage .tree-art.tree-official { height: calc(100% - 40px); margin-top: 34px; }
+.hero-tree-art .tree-art.tree-official { height: 100%; }
+.quick .official-sticker, .quick .art-icon, .quick .design-visual img { width: 54px !important; height: 54px !important; object-fit: contain; filter: drop-shadow(0 3px 6px rgba(0,0,0,.35)); }
+.official-pick img { border-radius: 6px; object-fit: contain; }
+.official-pick.on { border-color: var(--accent); background: var(--nav-active, #d5b47734); }
+.official-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.official-item { margin: 0; display: grid; gap: 6px; padding: 8px; border-radius: 14px; border: 1px solid var(--card-border); background: var(--bg-deep, #061814); }
+.official-item img { width: 100%; max-height: 180px; object-fit: contain; }
+.official-item figcaption { display: grid; gap: 2px; }
+.tree-source-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.tree-source-pick { display: grid; justify-items: center; gap: 4px; padding: 6px; border-radius: 12px; border: 1px solid var(--card-border); background: transparent; color: var(--text); font: inherit; font-size: .74rem; text-align: center; }
+.tree-source-pick.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent); }
+.tree-source-pick img { width: 100%; height: 92px; object-fit: contain; }
+.tree-source-ph { font-size: 40px; line-height: 92px; }
+.journey-backdrop .tree-stage .tree-art.tree-official img, .tree-stage-fit.tree-home .tree-art.tree-official img { object-position: 50% 0; }
