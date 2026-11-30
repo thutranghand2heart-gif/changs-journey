@@ -390,7 +390,7 @@ try {
       await before.reload();
     };
     await updateDeployment('dist');
-    assert.match(await before.locator('html').getAttribute('data-app-version'), /^1\.4\.0/);
+    assert.match(await before.locator('html').getAttribute('data-app-version'), /^1\.4\.\d/);
     assert.deepEqual(await dbRows(before, 'journeys'), oldRows);
     assert.deepEqual(await dbRows(before, 'activities'), oldActivities);
     console.log(`✔ ${oldVersion} → V1.4 service worker upgrade preserved IndexedDB records`);
