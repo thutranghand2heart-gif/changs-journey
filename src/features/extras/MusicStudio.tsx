@@ -1,12 +1,13 @@
 import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useRef, useState } from 'react';
-import { LuMusic2, LuPause, LuPlay, LuX } from 'react-icons/lu';
+import { LuMusic2, LuPause, LuPlay, LuRepeat, LuRepeat1, LuShuffle, LuSkipBack, LuSkipForward, LuX } from 'react-icons/lu';
 import type { MusicDesign, MusicPlaylist, MusicTrack } from '../../db/schema';
 import { readBlob, saveFileAsBlob, updateJourneySettings } from '../../db/repo';
 import { audioMime, nextTrack } from '../../lib/music';
+import { primeMedia, volumeControllable } from '../../lib/mediaUnlock';
 import { t } from '../../lib/i18n';
 import { uid } from '../../lib/util';
-import { stopAmbience } from '../../art/audio';
+import { isPlaying as boxPlaying, onAudio, startAmbience, stopAmbience } from '../../art/audio';
 import { Field, go, PageHeader, pickFiles, useBlobUrl, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 
@@ -57,7 +58,9 @@ async function playTrack(journey: string, list: MusicPlaylist, index: number, se
   if (!data || !data.blob.size) throw new Error(t('Không đọc được tệp âm thanh.'));
   clearInterval(ramp);
   stopAmbience();
-  const newUrl = URL.createObjectURL(data.blob);
+  // Safari refuses blob: audio without a media type, so an untyped record is re-typed from its file name.
+  const typed = data.blob.type ? data.blob : new Blob([data.blob], { type: audioMime({ name: data.rec.name || track.label, type: '' }) || 'audio/mpeg' });
+  const newUrl = URL.createObjectURL(typed);
   element.src = newUrl;
   if (objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl = newUrl;
@@ -65,15 +68,36 @@ async function playTrack(journey: string, list: MusicPlaylist, index: number, se
   state = { journey, list: list.id, track: track.blobId, playing: false };
   emit();
   const volume = settings.volume ?? .7;
-  element.volume = settings.fade ? 0 : volume;
+  const fade = settings.fade && volumeControllable();
+  element.volume = fade ? 0 : volume;
   element.onended = () => {
     emit();
     const following = nextTrack(list.tracks, index, 1, settings.repeat === 'playlist', settings.shuffle ? Math.random() : undefined);
     if (following !== undefined) void playTrack(journey, list, following, settings, onTrack).catch(() => undefined);
   };
   await element.play();
-  if (settings.fade) fadeTo(volume);
+  if (fade) fadeTo(volume);
   onTrack(track);
+  mediaSession(track, list, {
+    play: () => void element.play().catch(() => undefined),
+    pause: () => pause(),
+    next: () => { const n = nextTrack(list.tracks, index, 1, true, settings.shuffle ? Math.random() : undefined); if (n !== undefined) void playTrack(journey, list, n, settings, onTrack).catch(() => undefined); },
+    previous: () => { if (element.currentTime > 3) element.currentTime = 0; else { const n = nextTrack(list.tracks, index, -1, true); if (n !== undefined) void playTrack(journey, list, n, settings, onTrack).catch(() => undefined); } },
+  });
+}
+
+/** Lock screen / Control Center metadata and buttons where the browser offers Media Session. */
+function mediaSession(track: MusicTrack, list: MusicPlaylist, actions: { play: () => void; pause: () => void; next: () => void; previous: () => void }) {
+  const session = (navigator as any).mediaSession;
+  if (!session) return;
+  try {
+    const Meta = (window as any).MediaMetadata;
+    if (Meta) session.metadata = new Meta({ title: track.label, album: list.name, artist: t('Những bước chân của Chang') });
+    session.setActionHandler?.('play', actions.play);
+    session.setActionHandler?.('pause', actions.pause);
+    session.setActionHandler?.('nexttrack', actions.next);
+    session.setActionHandler?.('previoustrack', actions.previous);
+  } catch { /* optional API */ }
 }
 
 function pause(fade?: boolean) {
@@ -108,6 +132,12 @@ function usePlayback() {
   return playback;
 }
 
+/** True while this journey's personal music is actually playing (header indicator). */
+export function useMusicPlaying(journeyId: string) {
+  const playback = usePlayback();
+  return !!playback && playback.journey === journeyId && playback.playing;
+}
+
 export function JourneyMiniPlayer({ journeyId, hide }: { journeyId: string; hide: boolean }) {
   const { journey } = useJourney();
   const playback = usePlayback();
@@ -120,7 +150,7 @@ export function JourneyMiniPlayer({ journeyId, hide }: { journeyId: string; hide
     <button className="link-btn music-mini-title" onClick={() => go(`/j/${journeyId}/music`)}>{track.label}</button>
     <button className="icon-btn" aria-label={playback.playing ? t('Tạm dừng nhạc') : t('Tiếp tục phát nhạc')} onClick={() => {
       if (playback.playing) pause(journey.settings.music?.fade);
-      else void audio?.play().catch(() => go(`/j/${journeyId}/music`));
+      else { primeMedia(player()); void audio?.play().catch(() => go(`/j/${journeyId}/music`)); }
     }}>{playback.playing ? <LuPause size={17} /> : <LuPlay size={17} />}</button>
     <button className="icon-btn" aria-label={t('Ẩn trình phát')} onClick={() => setHiddenFor(playback.track)}><LuX size={17} /></button>
   </aside>;
@@ -158,29 +188,33 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
     return () => { for (const event of events) element.removeEventListener(event, update); };
   }, []);
   const [busy, setBusy] = useState(false);
+  const [musicBox, setMusicBox] = useState(boxPlaying());
+  useEffect(() => onAudio(setMusicBox), []);
   const [environmentActive, setEnvironmentActive] = useState(() => ambienceTrack === settings.ambience?.blobId && !!ambiencePlayer && !ambiencePlayer.paused);
-  const { url: preparedAmbience } = useBlobUrl(settings.ambience?.blobId);
   const save = (patch: Partial<MusicDesign>) => updateJourneySettings(journey.id, { music: { ...currentSettings.current, ...patch } });
   const replace = (updated: MusicPlaylist) => save({ playlists: settings.playlists.map(item => item.id === updated.id ? updated : item) });
   const playing = playback?.journey === journey.id && playback.list === list?.id && playback.playing;
   const index = list?.tracks.findIndex(track => track.blobId === (playback?.list === list.id ? playback.track : settings.lastBlobId)) ?? -1;
 
-  const play = async (position: number) => {
-    if (!list) return;
+  const play = async (position: number, listOverride?: MusicPlaylist) => {
+    const target = listOverride ?? list;
+    if (!target) return;
+    primeMedia(player()); // before any await: keeps the tap's permission to play on iPhone
     try {
-      await playTrack(journey.id, list, position, settings, track => { if (!viewOnly) void save({ lastBlobId: track.blobId }); });
+      await playTrack(journey.id, target, position, currentSettings.current, track => { if (!viewOnly) void save({ lastBlobId: track.blobId }); });
     } catch (error) {
-      toast((error as Error).name === 'NotAllowedError' ? t('Chạm Phát lần nữa để cho phép âm thanh.') : t('Không đọc được tệp âm thanh.'));
+      toast((error as Error).name === 'NotAllowedError' ? t('iPhone cần một lần chạm vào nút Phát để bật âm thanh. Hãy chạm Phát lần nữa.') : t('Không đọc được tệp âm thanh.'), 'warn');
     }
   };
 
   const toggle = () => {
     if (playing) return pause(settings.fade);
-    if (state?.list === list?.id && audio?.src && !audio.ended) {
+    primeMedia(player());
+    if (state?.list === list?.id && audio?.src && !audio.ended && state?.track) {
       clearInterval(ramp);
       const element = audio;
-      element.volume = settings.volume ?? .7;
-      void element.play().catch(() => toast(t('Chạm Phát lần nữa để cho phép âm thanh.')));
+      if (volumeControllable()) element.volume = settings.volume ?? .7;
+      void element.play().catch(() => toast(t('iPhone cần một lần chạm vào nút Phát để bật âm thanh. Hãy chạm Phát lần nữa.'), 'warn'));
       return;
     }
     void play(Math.max(index, 0));
@@ -201,25 +235,36 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
     }
   }
 
+  /** Imports into the shown playlist, creating "Nhạc của tôi" first when the library is empty. Reports only what was really stored. */
   const importTracks = async () => {
-    if (!list || busy) return;
+    if (busy) return;
     const files = await pickFiles('audio/*,.mp3,.m4a,.aac,.wav', true);
     if (!files.length) return;
     setBusy(true);
     try {
       const tracks: MusicTrack[] = [];
+      let rejected = 0;
       for (const file of files) {
         const mime = audioMime(file);
-        if (!mime.startsWith('audio/') || !player().canPlayType(mime) || file.size > 40 * 1024 ** 2) {
-          toast(t('Không hỗ trợ định dạng âm thanh hoặc tệp lớn hơn 40 MB.'));
-          continue;
-        }
-        const blob = await saveFileAsBlob(new Blob([file], { type: mime }), file.name, journey.id);
-        tracks.push({ blobId: blob.id, label: file.name });
+        if (!mime.startsWith('audio/') || !player().canPlayType(mime) || file.size > 40 * 1024 ** 2) { rejected++; continue; }
+        const record = await saveFileAsBlob(new Blob([file], { type: mime }), file.name, journey.id);
+        const stored = await readBlob(record.id);
+        if (!stored || stored.blob.size !== file.size) { rejected++; continue; }
+        tracks.push({ blobId: record.id, label: file.name.replace(/\.(mp3|m4a|aac|wav)$/i, ''), duration: await probeDuration(stored.blob) });
       }
-      if (tracks.length) await replace({ ...list, tracks: [...list.tracks, ...tracks] });
+      if (tracks.length) {
+        const current = currentSettings.current;
+        const target = current.playlists.find(item => item.id === list?.id);
+        if (target) await save({ playlists: current.playlists.map(item => item.id === target.id ? { ...item, tracks: [...item.tracks, ...tracks] } : item) });
+        else {
+          const created: MusicPlaylist = { id: uid('playlist'), name: t('Nhạc của tôi'), tracks };
+          await save({ playlists: [...current.playlists, created], selected: created.id });
+        }
+        toast(t('Đã nhập {0} bài hát.', tracks.length), 'ok');
+      }
+      if (rejected) toast(t('Không hỗ trợ định dạng âm thanh hoặc tệp lớn hơn 40 MB.') + ` (${rejected})`, 'warn');
     } catch (error) {
-      toast((error as Error).message);
+      toast((error as Error).message, 'warn');
     } finally {
       setBusy(false);
     }
@@ -230,15 +275,16 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
     if (!file) return;
     const mime = audioMime(file);
     if (!mime.startsWith('audio/') || !player().canPlayType(mime) || file.size > 40 * 1024 ** 2) {
-      toast(t('Không hỗ trợ định dạng âm thanh hoặc tệp lớn hơn 40 MB.'));
+      toast(t('Không hỗ trợ định dạng âm thanh hoặc tệp lớn hơn 40 MB.'), 'warn');
       return;
     }
     try {
       const blob = await saveFileAsBlob(new Blob([file], { type: mime }), file.name, journey.id);
       stopEnvironment();
       setEnvironmentActive(false);
-      await save({ ambience: { blobId: blob.id, label: file.name } });
-    } catch (error) { toast((error as Error).message); }
+      await save({ ambience: { blobId: blob.id, label: file.name.replace(/\.(mp3|m4a|aac|wav)$/i, '') } });
+      toast(t('Đã lưu âm thanh môi trường.'), 'ok');
+    } catch (error) { toast((error as Error).message, 'warn'); }
   };
 
   async function toggleEnvironment() {
@@ -248,119 +294,177 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
       return;
     }
     const id = settings.ambience?.blobId;
-    if (!id || !preparedAmbience) return;
+    if (!id) return;
     const element = ambiencePlayer ??= new Audio();
+    primeMedia(element);
     try {
       const result = await readBlob(id);
       if (!result || !result.blob.size) throw new Error();
       stopEnvironment();
       ambienceTrack = id;
-      ambienceUrl = URL.createObjectURL(result.blob);
+      const typed = result.blob.type ? result.blob : new Blob([result.blob], { type: audioMime({ name: result.rec.name, type: '' }) || 'audio/mpeg' });
+      ambienceUrl = URL.createObjectURL(typed);
       element.src = ambienceUrl;
-      element.volume = settings.ambienceVolume ?? .45;
+      if (volumeControllable()) element.volume = settings.ambienceVolume ?? .45;
       element.loop = true;
       await element.play();
       setEnvironmentActive(true);
-    } catch {
+    } catch (error) {
       stopEnvironment();
       setEnvironmentActive(false);
-      toast(t('Không đọc được tệp âm thanh.'));
+      toast((error as Error).name === 'NotAllowedError' ? t('iPhone cần một lần chạm vào nút Phát để bật âm thanh. Hãy chạm Phát lần nữa.') : t('Không đọc được tệp âm thanh.'), 'warn');
     }
   }
 
+  const tracks = list?.tracks ?? [];
+  const current = index >= 0 ? tracks[index] : undefined;
+  const canVolume = volumeControllable();
+  const repeat = settings.repeat ?? 'off';
+  const cycleRepeat = () => {
+    const next = repeat === 'off' ? 'playlist' : repeat === 'playlist' ? 'track' : 'off';
+    if (audio) audio.loop = next === 'track';
+    void save({ repeat: next });
+  };
+
   return <div className="page music-page">
-    <PageHeader title={<FeatureDesignTitle target="library:music" label={t('Xưởng âm nhạc')} />} back={`/j/${journey.id}/features`} />
+    <PageHeader title={<FeatureDesignTitle target="library:music" label={t('Xưởng âm nhạc')} />} back={`/j/${journey.id}`} />
     <div className="stack">
-      {!viewOnly && <form className="card stack-s" onSubmit={(event: Event) => {
-        event.preventDefault();
-        if (!name.trim()) return;
-        const added = { id: uid('playlist'), name: name.trim(), tracks: [] };
-        void save({ playlists: [...settings.playlists, added], selected: added.id });
-        setName('');
-      }}>
-        <Field label={t('Tên danh sách phát')}><input value={name} maxLength={80} onChange={(event: any) => setName(event.target.value)} /></Field>
-        <button className="btn">{t('Tạo danh sách phát')}</button>
-      </form>}
-      {list && <section className="card stack-s">
+      {/* 1 · Player — always first */}
+      <section className="card stack-s music-player" aria-label={t('Trình phát nhạc')} data-testid="music-player">
         <div className="music-cover-panel">
           <div className="music-artwork">{artworkUrl ? <img src={artworkUrl} alt="" /> : <LuMusic2 size={46} />}</div>
           <div className="music-track-meta">
-            <p className="muted small">{list.name}</p>
-            <h2 className="display">{list.tracks[index]?.label ?? t('Chưa chọn bài hát')}</h2>
-            {!viewOnly && <button className="btn small" onClick={importCover}>{t('Đổi ảnh bìa danh sách phát')}</button>}
+            <p className="muted small">{list?.name ?? t('Thư viện nhạc')}</p>
+            <h2 className="display music-now">{current?.label ?? (tracks.length ? t('Chưa chọn bài hát') : t('Thư viện nhạc đang trống'))}</h2>
+            {playing && <p className="xsmall music-live">♪ {t('Đang phát')}</p>}
           </div>
         </div>
-        {playback?.journey === journey.id && playback.list === list.id && position.duration > 0 && <div className="music-time">
-          <input type="range" min="0" max={position.duration} step=".1" value={Math.min(position.time, position.duration)}
-            disabled={!position.seekable} aria-label={t('Tiến trình phát')} onChange={(event: any) => {
+        {tracks.length > 0 && <div className="music-time">
+          <input type="range" min="0" max={position.duration || 1} step=".1" value={Math.min(position.time, position.duration || 0)}
+            disabled={!(playback?.list === list?.id && position.seekable)} aria-label={t('Tiến trình phát')} onChange={(event: any) => {
               if (audio && audio.seekable.length) audio.currentTime = Number(event.target.value);
             }} />
-          <div><span>{formatPosition(position.time)}</span><span>{formatPosition(position.duration)}</span></div>
+          <div><span>{formatPosition(playback?.list === list?.id ? position.time : 0)}</span><span>{formatPosition(playback?.list === list?.id && position.duration ? position.duration : current?.duration ?? 0)}</span></div>
         </div>}
-        <Field label={t('Danh sách phát')}><select value={(viewOnly ? viewPlaylist ?? settings.selected : settings.selected) ?? ''} onChange={(event: any) => {
+        {tracks.length > 0 ? <div className="music-transport">
+          <button className={`icon-btn ${settings.shuffle ? 'on' : ''}`} aria-pressed={!!settings.shuffle} aria-label={t('Phát ngẫu nhiên')} disabled={viewOnly} onClick={() => save({ shuffle: !settings.shuffle })}><LuShuffle size={18} /></button>
+          <button className="icon-btn" aria-label={t('Bài trước')} onClick={() => play(nextTrack(tracks, Math.max(index, 0), -1, true) ?? 0)}><LuSkipBack size={22} /></button>
+          <button className="music-play" aria-label={playing ? t('Tạm dừng') : t('Phát')} data-testid="music-play" onClick={toggle}>{playing ? <LuPause size={30} /> : <LuPlay size={30} />}</button>
+          <button className="icon-btn" aria-label={t('Bài tiếp theo')} onClick={() => play(nextTrack(tracks, index, 1, true, settings.shuffle ? Math.random() : undefined) ?? 0)}><LuSkipForward size={22} /></button>
+          <button className={`icon-btn ${repeat !== 'off' ? 'on' : ''}`} aria-label={`${t('Lặp')}: ${repeat === 'track' ? t('Lặp một bài') : repeat === 'playlist' ? t('Lặp danh sách phát') : t('Tắt')}`} disabled={viewOnly} onClick={cycleRepeat}>{repeat === 'track' ? <LuRepeat1 size={18} /> : <LuRepeat size={18} />}</button>
+        </div> : <div className="music-empty stack-s">
+          <p className="muted small">{t('Chưa có bài hát nào. Nhập tệp MP3, M4A, AAC hoặc WAV từ app Tệp.')}</p>
+          {!viewOnly && <button className="btn primary" disabled={busy} onClick={importTracks} data-testid="music-import-empty">{t('Nhập nhạc')}</button>}
+        </div>}
+        {!viewOnly && tracks.length > 0 && (canVolume
+          ? <Field label={`${t('Âm lượng')} · ${Math.round((settings.volume ?? .7) * 100)}%`}><input type="range" min="0" max="1" step=".05" value={settings.volume ?? .7} onChange={(event: any) => {
+              const volume = Number(event.target.value);
+              if (audio) audio.volume = volume;
+              void save({ volume });
+            }} /></Field>
+          : <p className="xsmall muted">{t('Trên iPhone, âm lượng nhạc được chỉnh bằng nút âm lượng của máy.')}</p>)}
+      </section>
+
+      {/* 2 · Library */}
+      {(list || !viewOnly) && <section className="card stack-s" aria-label={t('Danh sách phát')}>
+        <h3>{t('Danh sách phát')}</h3>
+        {settings.playlists.length > 0 && <Field label={t('Danh sách phát')}><select value={(viewOnly ? viewPlaylist ?? settings.selected : settings.selected) ?? ''} onChange={(event: any) => {
           const selected = event.target.value || undefined;
           if (viewOnly) setViewPlaylist(selected);
           else void save({ selected });
         }}>
           <option value="">{t('Theo chủ đề')}</option>
           {settings.playlists.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
-        </select></Field>
-        {!viewOnly && <><button className="btn small" onClick={() => save({ selected: undefined, byTheme: { ...settings.byTheme, [journey.settings.theme]: list.id } })}>{t('Dùng danh sách này cho chủ đề hiện tại')}</button>
-        <button className="btn small" disabled={busy} onClick={importTracks}>{t('Nhập tệp nhạc')}</button>
-        {list.tracks.map((track, i) => <div key={track.blobId} className="stack-s">
-          <Field label={t('Tên hiển thị')}><input key={track.label} defaultValue={track.label} maxLength={160} onBlur={(event: any) => {
+        </select></Field>}
+        <ol className="music-list">
+          {tracks.map((track, i) => <li key={track.blobId} className={i === index ? 'on' : ''}>
+            <button className="music-row" onClick={() => play(i)} aria-label={`${t('Phát')}: ${track.label}`}>
+              <span className="music-row-n">{i === index && playing ? '♪' : i + 1}</span>
+              <span className="grow music-row-title">{track.label}</span>
+              {track.duration ? <span className="xsmall muted">{formatPosition(track.duration)}</span> : null}
+            </button>
+            {!viewOnly && <span className="row gap-xs">
+              <button className="icon-btn" aria-label={t('Di chuyển lên')} disabled={busy || i === 0} onClick={() => {
+                const next = [...tracks]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; void replace({ ...list!, tracks: next });
+              }}>↑</button>
+              <button className="icon-btn" aria-label={t('Di chuyển xuống')} disabled={busy || i === tracks.length - 1} onClick={() => {
+                const next = [...tracks]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; void replace({ ...list!, tracks: next });
+              }}>↓</button>
+              <button className="icon-btn" aria-label={`${t('delete')}: ${track.label}`} disabled={busy} onClick={() => {
+                if (playback?.track === track.blobId) pause();
+                void replace({ ...list!, tracks: tracks.filter(item => item !== track) });
+              }}><LuX size={16} /></button>
+            </span>}
+          </li>)}
+        </ol>
+        {!viewOnly && <div className="row wrap gap-s">
+          {tracks.length > 0 && <button className="btn small" disabled={busy} onClick={importTracks}>{busy ? t('Đang nhập…') : t('Nhập nhạc')}</button>}
+          {list && <button className="btn small" onClick={importCover}>{t('Đổi ảnh bìa danh sách phát')}</button>}
+          {list && <button className="btn small ghost" onClick={() => save({ selected: undefined, byTheme: { ...settings.byTheme, [journey.settings.theme]: list.id } })}>{t('Dùng danh sách này cho chủ đề hiện tại')}</button>}
+        </div>}
+        {!viewOnly && list && tracks.some(track => track.blobId === current?.blobId) && <details className="music-rename">
+          <summary className="small">{t('Đổi tên bài đang chọn')}</summary>
+          <Field label={t('Tên hiển thị')}><input key={current!.blobId + current!.label} defaultValue={current!.label} maxLength={160} onBlur={(event: any) => {
             const label = event.target.value.trim();
-            if (label && label !== track.label) void replace({ ...list, tracks: list.tracks.map(item => item === track ? { ...item, label } : item) });
+            if (label && label !== current!.label) void replace({ ...list, tracks: tracks.map(item => item.blobId === current!.blobId ? { ...item, label } : item) });
           }} /></Field>
-          <div className="row wrap gap-s">
-            <button className="btn small" onClick={() => play(i)}>{t('Phát')}</button>
-            <button className="btn small" aria-label={t('Di chuyển lên')} disabled={busy || i === 0} onClick={() => {
-              const tracks = [...list.tracks];
-              [tracks[i - 1], tracks[i]] = [tracks[i], tracks[i - 1]];
-              void replace({ ...list, tracks });
-            }}>↑</button>
-            <button className="btn small ghost" disabled={busy} onClick={() => {
-              if (playback?.track === track.blobId) pause();
-              void replace({ ...list, tracks: list.tracks.filter(item => item !== track) });
-            }}>{t('delete')}</button>
-          </div>
-        </div>)}</>}
-        {viewOnly && <ol>{list.tracks.map(track => <li key={track.blobId}>{track.label}</li>)}</ol>}
-        <div className="row wrap gap-s">
-          <button className="btn small" disabled={!list.tracks.length} onClick={() => play(nextTrack(list.tracks, Math.max(index, 0), -1, true) ?? 0)}>{t('Bài trước')}</button>
-          <button className="btn primary" disabled={!list.tracks.length} onClick={toggle}>{playing ? t('Tạm dừng') : t('Phát')}</button>
-          <button className="btn small" disabled={!list.tracks.length} onClick={() => play(nextTrack(list.tracks, index, 1, true) ?? 0)}>{t('Bài tiếp theo')}</button>
-        </div>
-        {!viewOnly && <><Field label={t('Âm lượng')}><input type="range" min="0" max="1" step=".05" value={settings.volume ?? .7} onChange={(event: any) => {
-          const volume = Number(event.target.value);
-          if (audio) audio.volume = volume;
-          void save({ volume });
-        }} /></Field>
-        <Field label={t('Lặp')}><select value={settings.repeat ?? 'off'} onChange={(event: any) => {
-          if (audio) audio.loop = event.target.value === 'track';
-          void save({ repeat: event.target.value });
-        }}><option value="off">{t('Tắt')}</option><option value="track">{t('Lặp một bài')}</option><option value="playlist">{t('Lặp danh sách phát')}</option></select></Field>
-        <label><input type="checkbox" checked={!!settings.shuffle} onChange={(event: any) => save({ shuffle: event.target.checked })} /> {t('Phát ngẫu nhiên')}</label>
-        <label><input type="checkbox" checked={!!settings.fade} onChange={(event: any) => save({ fade: event.target.checked })} /> {t('Tăng giảm âm lượng từ từ')}</label>
-        <Field label={t('Tắt nhạc sau (phút)')}><input type="number" min="1" max="180" value={minutes} onChange={(event: any) => setMinutes(Number(event.target.value))} /></Field>
-        <div className="row wrap gap-s">
-          <button disabled={minutes < 1 || minutes > 180} className="btn small" onClick={() => { clearTimeout(timer); timer = setTimeout(() => pause(settings.fade), minutes * 60_000); toast(t('Đã hẹn giờ tắt nhạc.')); }}>{t('Hẹn giờ')}</button>
-          <button className="btn small ghost" onClick={() => clearTimeout(timer)}>{t('Hủy hẹn giờ')}</button>
-        </div></>}
+        </details>}
+        {!viewOnly && <form className="row gap-s music-new" onSubmit={(event: Event) => {
+          event.preventDefault();
+          if (!name.trim()) return;
+          const added = { id: uid('playlist'), name: name.trim(), tracks: [] };
+          void save({ playlists: [...settings.playlists, added], selected: added.id });
+          setName('');
+        }}>
+          <input className="grow" value={name} maxLength={80} placeholder={t('Tên danh sách phát mới')} aria-label={t('Tên danh sách phát')} onChange={(event: any) => setName(event.target.value)} />
+          <button className="btn small" disabled={!name.trim()}>{t('Tạo danh sách phát')}</button>
+        </form>}
       </section>}
+
+      {/* 3 · Ambience — independent player */}
       {(!viewOnly || settings.ambience) && <section className="card stack-s">
         <h3>{t('Âm thanh môi trường')}</h3>
-        {!viewOnly && <button className="btn" onClick={importEnvironment}>{t('Nhập âm thanh môi trường')}</button>}
+        <p className="xsmall muted">{t('Phát riêng, song song với nhạc khi iPhone cho phép.')}</p>
         {settings.ambience && <>
           <p>{settings.ambience.label}</p>
-          <button className="btn" disabled={!preparedAmbience} onClick={toggleEnvironment}>{environmentActive ? t('Dừng âm thanh môi trường') : t('Phát âm thanh môi trường')}</button>
-          {!viewOnly && <Field label={t('Âm lượng môi trường')}><input type="range" min="0" max="1" step=".05" value={settings.ambienceVolume ?? .45} onChange={(event: any) => {
+          <button className="btn" onClick={toggleEnvironment}>{environmentActive ? t('Dừng âm thanh môi trường') : t('Phát âm thanh môi trường')}</button>
+          {!viewOnly && canVolume && <Field label={`${t('Âm lượng môi trường')} · ${Math.round((settings.ambienceVolume ?? .45) * 100)}%`}><input type="range" min="0" max="1" step=".05" value={settings.ambienceVolume ?? .45} onChange={(event: any) => {
             const volume = Number(event.target.value);
             if (ambiencePlayer && ambienceTrack === settings.ambience?.blobId) ambiencePlayer.volume = volume;
             void save({ ambienceVolume: volume });
           }} /></Field>}
         </>}
+        {!viewOnly && <button className="btn small" onClick={importEnvironment}>{settings.ambience ? t('Thay âm thanh môi trường') : t('Nhập âm thanh môi trường')}</button>}
+        <label className="row gap-s music-box"><input type="checkbox" checked={musicBox} onChange={async (event: any) => {
+          if (!event.target.checked) return stopAmbience();
+          try { await startAmbience(); } catch (error) { toast((error as Error).message, 'warn'); }
+        }} /> {t('Hộp nhạc Giáng sinh có sẵn (tạo bằng âm thanh tổng hợp)')}</label>
+      </section>}
+
+      {/* 4 · Sleep timer and fades */}
+      {!viewOnly && tracks.length > 0 && <section className="card stack-s">
+        <h3>{t('Hẹn giờ tắt nhạc')}</h3>
+        {canVolume && <label><input type="checkbox" checked={!!settings.fade} onChange={(event: any) => save({ fade: event.target.checked })} /> {t('Tăng giảm âm lượng từ từ')}</label>}
+        <Field label={t('Tắt nhạc sau (phút)')}><input type="number" min="1" max="180" value={minutes} onChange={(event: any) => setMinutes(Number(event.target.value))} /></Field>
+        <div className="row wrap gap-s">
+          <button disabled={minutes < 1 || minutes > 180} className="btn small" onClick={() => { clearTimeout(timer); timer = setTimeout(() => pause(settings.fade), minutes * 60_000); toast(t('Đã hẹn giờ tắt nhạc.')); }}>{t('Hẹn giờ')}</button>
+          <button className="btn small ghost" onClick={() => clearTimeout(timer)}>{t('Hủy hẹn giờ')}</button>
+        </div>
       </section>}
     </div>
   </div>;
+}
+
+/** Reads the track length once at import (best effort; 0 when the browser cannot tell). */
+function probeDuration(blob: Blob): Promise<number | undefined> {
+  return new Promise(resolve => {
+    const probe = new Audio();
+    const url = URL.createObjectURL(blob);
+    const done = (value?: number) => { clearTimeout(limit); URL.revokeObjectURL(url); probe.removeAttribute('src'); resolve(value && Number.isFinite(value) ? Math.round(value) : undefined); };
+    const limit = setTimeout(() => done(), 4000);
+    probe.preload = 'metadata';
+    probe.onloadedmetadata = () => done(probe.duration);
+    probe.onerror = () => done();
+    probe.src = url;
+  });
 }

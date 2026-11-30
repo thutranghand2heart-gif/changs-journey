@@ -8,7 +8,7 @@ const server = await startTestServer('dist');
 try {
   const checks = [
     ['run', 'chromium'], ['v105', 'chromium'], ['v11', 'chromium'], ['v13', 'chromium'],
-    ['v14', 'chromium'], ['fidelity-v14', 'chromium'], ['v14', 'webkit'],
+    ['v14', 'chromium'], ['fidelity-v14', 'chromium'], ['v14', 'webkit'], ['v141', 'chromium'], ['v141', 'webkit'],
   ];
   for (const [name, browser] of checks) {
     console.log(`\n${name} · ${browser}`);

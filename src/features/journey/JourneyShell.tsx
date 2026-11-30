@@ -3,7 +3,8 @@ import { LuHouse, LuBookOpen, LuMap, LuCamera, LuWallet } from 'react-icons/lu';
 import type { Activity, Day, Journey, Place } from '../../db/schema';
 import * as db from '../../db/idb';
 import { go, useLive } from '../../ui/core';
-import { DesignButton, DesignEditMode, useComponentDesign } from '../../ui/design';
+import { DesignButton, DesignEditControl, DesignEditMode, useComponentDesign } from '../../ui/design';
+import { EditToolbar } from './EditToolbar';
 import { ArtIcon, JourneyArtwork } from '../../ui/art';
 import { JourneyMiniPlayer } from '../extras/MusicStudio';
 import { seasonalTheme, themeStyle, tokensFor } from '../../lib/themes';
@@ -41,7 +42,9 @@ const SKY_TABS = ['journey', 'magic', 'map'];
 export function JourneyShell({ id, tab, children }: { id: string; tab: string; children: (d: JourneyData) => ReactNode }) {
   const [saved, loaded, err] = useLive(() => load(id), [id], null as JourneyData | null);
   const { reduced, settings: gs } = useApp();
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditingState] = useState(false);
+  const [clean, setClean] = useState(false);
+  const setEditing = (on: boolean) => { setEditingState(on); setClean(false); };
   if (!loaded) return <div className="page center muted">{t('Đang mở nhật ký…')}</div>;
   if (err) return <div className="page"><p className="error">{t('Lỗi bộ nhớ:')}{' '}{err}</p></div>;
   let data = saved;
@@ -69,9 +72,11 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
   const treeLayer = s.treeArt?.placement === 'journey' && <div className={`tree-stage tree-stage-fit tree-layer-${s.treeArt.layer ?? 'back'}`} style={{ width: `${86 * (s.treeArt.scale ?? 1)}vw` }} aria-hidden="true"><JourneyTree journey={data.journey} animate={!reduced && s.animations === 'full'} lights={s.decorations} /></div>;
   return (
     <Ctx.Provider value={data}>
-      <DesignEditMode.Provider value={editing && data.journey.shareMode !== 'view'}>
+      <DesignEditControl.Provider value={{ editing, setEditing, clean, setClean }}>
+      <DesignEditMode.Provider value={editing && !clean && data.journey.shareMode !== 'view'}>
       <JourneyArtwork.Provider value={s.sharedArtwork ? { id: 'artwork', assets: s.sharedArtwork } : null}>
-      <div className={`journey-root theme-${s.theme} font-${s.fontStyle}`} style={themeStyle(tk, s.fontStyle)}>
+      <div className={`journey-root theme-${s.theme} font-${s.fontStyle} ${editing ? 'is-editing' : ''}`} style={themeStyle(tk, s.fontStyle)}>
+        <div className="status-scrim" aria-hidden="true" />
         {bg && primary && <BgLayer bg={bg} />}
         {s.treeArt?.layer !== 'front' && treeLayer}
         {/* V1.3: the celestial sky also on the other emerald pages (Home draws its own above the tree layer) */}
@@ -79,17 +84,16 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
         {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-doc' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} tab={tab} />}
         {s.treeArt?.layer === 'front' && treeLayer}
         <div className="journey-content">
-          {data.journey.shareMode !== 'view' && (editing || !tab || tab === 'appearance') && <div className="design-mode-bar">
-            <button type="button" aria-pressed={editing} className="btn small design-mode-toggle"
-              onClick={() => setEditing(!editing)}>{editing ? t('Thoát chỉnh thiết kế') : t('Chỉnh thiết kế')}</button>
-          </div>}
           <JourneyMiniPlayer journeyId={id} hide={tab === 'music' || tab === 'wallet' || tab === 'travel-doc'} />
           {children(data)}
         </div>
-        <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />
+        {editing && data.journey.shareMode !== 'view'
+          ? <EditToolbar journeyId={id} />
+          : <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />}
       </div>
       </JourneyArtwork.Provider>
       </DesignEditMode.Provider>
+      </DesignEditControl.Provider>
     </Ctx.Provider>
   );
 }

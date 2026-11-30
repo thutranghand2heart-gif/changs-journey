@@ -1,6 +1,6 @@
 import { useApp } from '../../ui/app-context';
 import { SeasonalSky } from '../../art/SeasonalSky';
-import { useMemo, useRef, useState } from 'react';
+import { useContext, useMemo, useRef, useState } from 'react';
 import type { FoodEntry, Memory, ThemeId, TreeDesign, WalletDoc } from '../../db/schema';
 import { saveFileAsBlob, updateJourneySettings } from '../../db/repo';
 import { Confirm, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
@@ -10,11 +10,11 @@ import { activeEffects, THEMES, tokensFor } from '../../lib/themes';
 import { LanguageList } from '../../ui/Language';
 import { t } from '../../lib/i18n';
 import { useCt } from '../../ui/contentTx';
-import { DesignButton, useComponentDesign, FeatureDesignTitle } from '../../ui/design';
+import { DesignButton, DesignEditControl, useComponentDesign, FeatureDesignTitle } from '../../ui/design';
 import { ComponentStudio } from './ComponentStudio';
 import { JourneyTree } from '../../art/TreeArt';
 import { ArtIcon } from '../../ui/art';
-import { LuMusic, LuBookHeart, LuImages, LuBookOpen, LuFrame, LuGift, LuPenLine, LuMail, LuHourglass, LuSparkles, LuDownload, LuUtensils, LuReceipt, LuPlane, LuTrainFront, LuCloudSun, LuListChecks, LuLanguages, LuPhone, LuGlobe, LuSearch, LuSnowflake, LuPalette, LuImage, LuLock, LuArchive, LuWifiOff, LuCalendarDays, LuMapPin, LuHeart, LuFileText } from 'react-icons/lu';
+import { LuMusic, LuBookHeart, LuImages, LuBookOpen, LuFrame, LuGift, LuPenLine, LuMail, LuHourglass, LuSparkles, LuDownload, LuUtensils, LuReceipt, LuPlane, LuTrainFront, LuCloudSun, LuListChecks, LuLanguages, LuPhone, LuGlobe, LuSearch, LuSnowflake, LuPalette, LuImage, LuLock, LuArchive, LuWifiOff, LuCalendarDays, LuMapPin, LuHeart, LuFileText, LuMove, LuMaximize2 } from 'react-icons/lu';
 
 type Feat = [label: string, path: string, art: string | null, Icon: any];
 const SHARED_FEATURES = new Set(['memories/book', 'memories/gallery', 'memories/keepsakes', 'storybook', 'postcards', 'capsules', 'food', 'magic', 'music']);
@@ -102,6 +102,7 @@ export function SearchPage() {
 }
 
 export function AppearancePage() {
+  const edit = useContext(DesignEditControl);
   const { journey: j } = useJourney();
   const ct = useCt();
   const s = j.settings;
@@ -109,7 +110,7 @@ export function AppearancePage() {
   const [custom, setCustom] = useState(s.customColors ?? { bg: '#1d2b3a', accent: '#e0c38c', card: 'rgba(29,43,58,0.6)', text: '#fdf8f0' });
   return (
     <div className="page">
-      <PageHeader title={<FeatureDesignTitle target="library:appearance" label={t('Xưởng thiết kế cá nhân')} />} sub={t('Chỉ áp dụng cho “{0}”', ct('journeys', j, 'title'))} back={`/j/${j.id}`} />
+      <PageHeader title={<FeatureDesignTitle target="library:appearance" label={t('Xưởng thiết kế cá nhân')} />} sub={t('Chỉ áp dụng cho “{0}”', ct('journeys', j, 'title'))} back={`/j/${j.id}`} right={!edit.editing && <button type="button" className="btn small design-mode-toggle" aria-pressed={false} onClick={() => edit.setEditing(true)}><LuPenLine size={15} /> {t('Chỉnh thiết kế')}</button>} />
       <div className="stack">
         <section className="card">
           <h4>🌐 {t('Ngôn ngữ giao diện')}</h4>
@@ -251,19 +252,37 @@ function StickerSettings() {
   );
 }
 
-/** Draft edits stay in the preview until the owner saves. */
+/**
+ * Tree artwork editor (V1.4.1). Draft edits stay in the preview until Lưu; Hủy drops them; Hoàn tác walks back one step at a
+ * time; Đặt lại returns to the theme default. The preview shows either the whole artwork or a phone-shaped simulation of the
+ * chosen display mode, and can hide its own controls.
+ */
 function TreePlacement() {
   const { journey: j } = useJourney();
   const toast = useToast();
-  const [draft, setDraft] = useState<TreeDesign | null>(null);
-  const [previous, setPrevious] = useState<TreeDesign | null>(null);
-  const drag = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const [draft, setDraftState] = useState<TreeDesign | null>(null);
+  const [history, setHistory] = useState<TreeDesign[]>([]);
+  const [view, setView] = useState<'whole' | 'screen'>('screen');
+  const [bare, setBare] = useState(false);
   const committed = j.settings.treeArt ?? {};
+  const gesture = useRef<{ pointers: Map<number, { x: number; y: number }>; start: TreeDesign; dist?: number; origin?: { x: number; y: number } } | null>(null);
   const resize = useRef<{ x: number; y: number; value: TreeDesign } | null>(null);
+  const push = (value: TreeDesign) => setHistory(list => [...list.slice(-30), value]);
+  const setDraft = (next: TreeDesign | null) => setDraftState(next);
   const update = (patch: Partial<TreeDesign>) => {
     if (!draft) return;
-    setPrevious(draft);
+    push(draft);
     setDraft({ ...draft, ...patch });
+  };
+  const clampPos = (value: number) => Math.max(-70, Math.min(70, Math.round(value)));
+  const clampSize = (value: number) => Math.min(1.6, Math.max(.5, Math.round(value * 100) / 100));
+  const setWidth = (base: TreeDesign, scale: number) => {
+    const w = base.scale ?? 1, h = base.heightScale ?? 1;
+    return { ...base, scale: clampSize(scale), heightScale: base.locked === false ? h : clampSize(h * clampSize(scale) / w) };
+  };
+  const setHeight = (base: TreeDesign, heightScale: number) => {
+    const w = base.scale ?? 1, h = base.heightScale ?? 1;
+    return { ...base, heightScale: clampSize(heightScale), scale: base.locked === false ? w : clampSize(w * clampSize(heightScale) / h) };
   };
   const image = async () => {
     const [file] = await pickFiles('image/png,image/jpeg,image/webp,image/gif');
@@ -277,65 +296,101 @@ function TreePlacement() {
       toast(t('Không đọc được ảnh.'));
     }
   };
+  const pct = (value: number | undefined, base = 1) => `${Math.round((value ?? base) * 100)}%`;
+  const mode = draft?.placement;
+  const preview = draft && { ...j, settings: { ...j.settings, treeArt: { ...draft, placement: 'hero' as const } } };
   return (
     <section className="card stack-s" data-testid="tree-placement">
       <h4>{t('🎄 Cây thông trên trang chủ')}</h4>
-      {!draft ? <button className="btn small" onClick={() => { setPrevious(null); setDraft(committed); }}><LuPenLine size={16} /> {t('edit')}</button> : <>
-        <div className="tree-design-preview">
-          <div style={{ height: '100%', transform: `scaleX(${draft.scale ?? 1})` }}>
-            <JourneyTree journey={{ ...j, settings: { ...j.settings, treeArt: { ...draft, placement: 'hero' } } }} animate={false} lights={false} />
+      {!draft ? <button className="btn small" onClick={() => { setHistory([]); setDraft(committed); }}><LuPenLine size={16} /> {t('edit')}</button> : <>
+        <div className="seg tree-view-seg" role="group" aria-label={t('Khung xem trước')}>
+          <button className={view === 'screen' ? 'on' : ''} aria-pressed={view === 'screen'} onClick={() => setView('screen')}>{t('Mô phỏng màn hình')}</button>
+          <button className={view === 'whole' ? 'on' : ''} aria-pressed={view === 'whole'} onClick={() => setView('whole')}>{t('Toàn bộ artwork')}</button>
+          <button className={bare ? 'on' : ''} aria-pressed={bare} onClick={() => setBare(!bare)}>{t('Ẩn công cụ')}</button>
+        </div>
+        <div className={`tree-design-preview tree-preview-${view} tree-mode-${mode ?? 'default'} ${bare ? 'is-bare' : ''}`}
+          style={{ ['--tree-scale' as any]: draft.scale ?? 1 }}
+          onPointerDown={(event: PointerEvent) => {
+            if ((event.target as HTMLElement).closest('button')) return;
+            (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+            const g: NonNullable<typeof gesture.current> = gesture.current ?? { pointers: new Map(), start: draft };
+            g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            if (g.pointers.size === 1) { push(draft); g.start = draft; g.origin = { x: event.clientX, y: event.clientY }; g.dist = undefined; }
+            if (g.pointers.size === 2) { const [a, b] = [...g.pointers.values()]; g.dist = Math.hypot(a.x - b.x, a.y - b.y); g.start = draft; }
+            gesture.current = g;
+          }}
+          onPointerMove={(event: PointerEvent) => {
+            const g = gesture.current;
+            if (!g || !g.pointers.has(event.pointerId)) return;
+            g.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+            if (g.pointers.size >= 2 && g.dist) {
+              const [a, b] = [...g.pointers.values()];
+              setDraft(setWidth(g.start, (g.start.scale ?? 1) * Math.hypot(a.x - b.x, a.y - b.y) / g.dist));
+            } else if (g.origin) {
+              setDraft({ ...g.start, dx: clampPos((g.start.dx ?? 0) + (event.clientX - g.origin.x) / 2), dy: clampPos((g.start.dy ?? 0) + (event.clientY - g.origin.y) / 2) });
+            }
+          }}
+          onPointerUp={(event: PointerEvent) => { gesture.current?.pointers.delete(event.pointerId); if (!gesture.current?.pointers.size) gesture.current = null; }}
+          onPointerCancel={() => { gesture.current = null; }}>
+          <div className="tree-preview-frame">
+            {view === 'screen' && <div className="tree-preview-phone-ui" aria-hidden="true"><span /><span /><span /></div>}
+            <div className="tree-preview-art" style={{ transform: `scaleX(${draft.scale ?? 1})` }}>
+              {mode !== 'none' && preview && <JourneyTree journey={preview} animate={false} lights={false} />}
+              {mode === 'none' && <p className="muted small">{t('Đã ẩn artwork')}</p>}
+            </div>
+            {!bare && <i className="tree-preview-bounds" aria-hidden="true" />}
           </div>
-          <button className="btn small" aria-label={t('Kéo cây thông')} onPointerDown={(event: PointerEvent) => {
+          {!bare && <button className="btn small tree-move" aria-label={t('Kéo cây thông')} onPointerDown={(event: PointerEvent) => {
+            event.stopPropagation();
             (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-            setPrevious(draft);
-            drag.current = { x: event.clientX, y: event.clientY, dx: draft.dx ?? 0, dy: draft.dy ?? 0 };
+            push(draft);
+            gesture.current = { pointers: new Map([[event.pointerId, { x: event.clientX, y: event.clientY }]]), start: draft, origin: { x: event.clientX, y: event.clientY } };
           }} onPointerMove={(event: PointerEvent) => {
-            const start = drag.current;
-            if (!start) return;
-            const clamp = (value: number) => Math.max(-70, Math.min(70, Math.round(value)));
-            setDraft({ ...draft, dx: clamp(start.dx + (event.clientX - start.x) / 2), dy: clamp(start.dy + (event.clientY - start.y) / 2) });
-          }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}><LuPenLine size={16} /></button>
-          <button className="btn small tree-resize" aria-label={t('Kéo để đổi kích thước')} onPointerDown={(event: PointerEvent) => {
+            const g = gesture.current;
+            if (!g?.origin) return;
+            setDraft({ ...g.start, dx: clampPos((g.start.dx ?? 0) + (event.clientX - g.origin.x) / 2), dy: clampPos((g.start.dy ?? 0) + (event.clientY - g.origin.y) / 2) });
+          }} onPointerUp={() => { gesture.current = null; }} onPointerCancel={() => { gesture.current = null; }}><LuMove size={16} /></button>}
+          {!bare && <button className="btn small tree-resize" aria-label={t('Kéo để đổi kích thước')} onPointerDown={(event: PointerEvent) => {
+            event.stopPropagation();
             (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-            setPrevious(draft);
+            push(draft);
             resize.current = { x: event.clientX, y: event.clientY, value: draft };
           }} onPointerMove={(event: PointerEvent) => {
             const start = resize.current;
             if (!start) return;
-            const clamp = (value: number) => Math.min(1.6, Math.max(.5, value));
-            const w = start.value.scale ?? 1, h = start.value.heightScale ?? 1;
-            const scale = clamp(w + (event.clientX - start.x) / 120);
-            const heightScale = clamp(start.value.locked === false ? h + (event.clientY - start.y) / 120 : h * scale / w);
-            setDraft({ ...start.value, scale, heightScale });
-          }} onPointerUp={() => { resize.current = null; }} onPointerCancel={() => { resize.current = null; }}>↔</button>
+            const w = setWidth(start.value, (start.value.scale ?? 1) + (event.clientX - start.x) / 120);
+            setDraft(start.value.locked === false ? setHeight(w, (start.value.heightScale ?? 1) + (event.clientY - start.y) / 120) : w);
+          }} onPointerUp={() => { resize.current = null; }} onPointerCancel={() => { resize.current = null; }}><LuMaximize2 size={15} /></button>}
         </div>
+        <p className="xsmall muted">{t('Kéo một ngón để di chuyển, chụm hai ngón để phóng to/thu nhỏ, kéo tay nắm góc để đổi kích thước.')}</p>
         <Field label={t('Vị trí hiển thị')}><select value={draft.placement ?? ''} onChange={(e: any) => update({ placement: e.target.value || undefined })}>
           <option value="">{t('Mặc định')}</option>
           <option value="hero">{t('Chỉ phần đầu trang chủ')}</option>
-          <option value="fixed">{t('Cố định khi cuộn')}</option>
-          <option value="home">{t('Suốt trang chủ')}</option>
-          <option value="journey">{t('Nền toàn chuyến đi')}</option>
+          <option value="journey">{t('Nền cố định toàn chuyến đi')}</option>
+          <option value="home">{t('Cuộn cùng nội dung')}</option>
+          <option value="none">{t('Ẩn artwork')}</option>
+          {draft.placement === 'fixed' || committed.placement === 'fixed' ? <option value="fixed">{t('Cố định ở trang chủ')}</option> : null}
         </select></Field>
         <Field label={t('Thứ tự hiển thị')}><select value={draft.layer ?? 'back'} onChange={(e: any) => update({ layer: e.target.value })}>
           <option value="back">{t('Sau hiệu ứng')}</option><option value="front">{t('Trước hiệu ứng')}</option>
         </select></Field>
-        <Field label={t('Chiều rộng')}><input type="range" min=".5" max="1.6" step=".05" value={draft.scale ?? 1} onChange={(e: any) => {
-          const scale = Number(e.target.value);
-          update({ scale, heightScale: draft.locked === false ? draft.heightScale : scale / (draft.scale ?? 1) * (draft.heightScale ?? 1) });
-        }} /></Field>
-        <label><input type="checkbox" checked={draft.locked !== false} onChange={(e: any) => update({ locked: e.target.checked })} /> {t('Khóa tỷ lệ')}</label>
-        {draft.locked === false && <Field label={t('Chiều cao')}><input type="range" min=".5" max="1.6" step=".05" value={draft.heightScale ?? 1} onChange={(e: any) => update({ heightScale: Number(e.target.value) })} /></Field>}
-        <Field label={t('Ngang')}><input type="range" min="-70" max="70" value={draft.dx ?? 0} onChange={(e: any) => update({ dx: Number(e.target.value) })} /></Field>
-        <Field label={t('Dọc')}><input type="range" min="-70" max="70" value={draft.dy ?? 0} onChange={(e: any) => update({ dy: Number(e.target.value) })} /></Field>
-        <Field label={t('Độ trong suốt')}><input type="range" min=".15" max="1" step=".05" value={draft.opacity ?? 1} onChange={(e: any) => update({ opacity: Number(e.target.value) })} /></Field>
-        <div className="row wrap gap-s">
+        <h5 className="tree-group">{t('Kích thước')}</h5>
+        <label className="toggle-row"><input type="checkbox" checked={draft.locked !== false} onChange={(e: any) => update({ locked: e.target.checked })} /> {t('Khóa tỷ lệ')}</label>
+        <Field label={`${t('Chiều rộng')} · ${pct(draft.scale)}`}><input type="range" min=".5" max="1.6" step=".05" value={draft.scale ?? 1} onChange={(e: any) => { push(draft); setDraft(setWidth(draft, Number(e.target.value))); }} /></Field>
+        <Field label={`${t('Chiều cao')} · ${pct(draft.heightScale)}`}><input type="range" min=".5" max="1.6" step=".05" value={draft.heightScale ?? 1} onChange={(e: any) => { push(draft); setDraft(setHeight(draft, Number(e.target.value))); }} /></Field>
+        <h5 className="tree-group">{t('Vị trí')}</h5>
+        <Field label={`${t('Vị trí ngang')} · ${draft.dx ?? 0}%`}><input type="range" min="-70" max="70" value={draft.dx ?? 0} onChange={(e: any) => update({ dx: Number(e.target.value) })} /></Field>
+        <Field label={`${t('Vị trí dọc')} · ${draft.dy ?? 0}%`}><input type="range" min="-70" max="70" value={draft.dy ?? 0} onChange={(e: any) => update({ dy: Number(e.target.value) })} /></Field>
+        <Field label={`${t('Độ trong suốt')} · ${pct(draft.opacity)}`}><input type="range" min=".15" max="1" step=".05" value={draft.opacity ?? 1} onChange={(e: any) => update({ opacity: Number(e.target.value) })} /></Field>
+        <div className="tree-actions">
           <button className="btn small" onClick={image}>{t('Thay ảnh')}</button>
-          <button className="btn small ghost" onClick={() => { setPrevious(draft); setDraft({}); }}>{t('Đặt lại')}</button>
-          <button className="btn small ghost" disabled={!previous} onClick={() => { setDraft(previous); setPrevious(null); }}>{t('Hoàn tác')}</button>
+          <button className="btn small ghost" onClick={() => { push(draft); setDraft({}); }}>{t('Đặt lại')}</button>
+          <button className="btn small ghost" disabled={!history.length} onClick={() => { setDraft(history[history.length - 1]); setHistory(history.slice(0, -1)); }}>{t('Hoàn tác')}</button>
           <button className="btn small ghost" onClick={() => setDraft(null)}>{t('cancel')}</button>
           <button className="btn small primary" onClick={async () => {
             await updateJourneySettings(j.id, { treeArt: draft });
             setDraft(null);
+            toast(t('Đã lưu cây thông.'), 'ok');
           }}>{t('save')}</button>
         </div>
       </>}

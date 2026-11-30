@@ -34,12 +34,14 @@ export function DesignVisual({ design, fallback }: { design: ComponentDesign; fa
 }
 
 export const DesignEditMode = createContext(false);
+/** Edit Mode switch shared by the journey header and the edit toolbar (V1.4.1). */
+export const DesignEditControl = createContext<{ editing: boolean; setEditing: (on: boolean) => void; clean: boolean; setClean: (on: boolean) => void }>({ editing: false, setEditing: () => undefined, clean: false, setClean: () => undefined });
 
 export function DesignPencil({ target, label }: { target: string; label: string }) {
   const editing = useContext(DesignEditMode);
   const { journey } = useJourney();
   if (!editing || journey.shareMode === 'view') return null;
-  return <button type="button" className="design-pencil" aria-label={t('Chỉnh thiết kế: {0}', label)}
+  return <button type="button" className="design-pencil" data-target={target} data-label={label} aria-label={t('Chỉnh thiết kế: {0}', label)}
     onClick={() => go(`/j/${journey.id}/appearance?component=${encodeURIComponent(target)}`)}><LuPenLine size={14} /></button>;
 }
 

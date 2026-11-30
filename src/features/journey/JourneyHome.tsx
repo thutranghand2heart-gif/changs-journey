@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import {
-  LuArrowLeft, LuSearch, LuPalette, LuVolume2, LuVolumeX, LuWallet, LuPhone, LuCopy, LuBookOpen, LuReceipt, LuUtensils, LuLanguages, LuListChecks,
+  LuArrowLeft, LuSearch, LuPalette, LuMusic2, LuWallet, LuPhone, LuCopy, LuBookOpen, LuReceipt, LuUtensils, LuLanguages, LuListChecks,
   LuCar, LuCloudSun, LuSparkles, LuLayoutGrid, LuHeart, LuPlane, LuCalendar, LuTrainFront,
   LuPenLine,
 } from 'react-icons/lu';
@@ -8,15 +8,17 @@ import type { WalletDoc } from '../../db/schema';
 import { go, useStore, useToast } from '../../ui/core';
 import { useApp } from '../../ui/app-context';
 import { useJourney } from './JourneyShell';
-import { DesignButton, DesignPencil, DesignVisual, designStyle, useComponentDesign } from '../../ui/design';
+import { DesignButton, DesignEditControl, DesignPencil, DesignVisual, designStyle, useComponentDesign } from '../../ui/design';
+import { useMusicPlaying } from '../extras/MusicStudio';
 import { JourneyTree } from '../../art/TreeArt';
-import { useArtUrl } from '../../ui/art';
+import { ArtIcon, useArtUrl } from '../../ui/art';
 import { JourneyCover } from '../../ui/Cover';
 import { Snow } from '../../art/Snow';
-import { isPlaying, onAudio, startAmbience, stopAmbience } from '../../art/audio';
+import { isPlaying, onAudio } from '../../art/audio';
 import { smartToday } from '../../lib/today';
 import { copyText } from '../../lib/util';
 import { fmtShort } from '../../lib/time';
+import { fmtRange } from '../../lib/dateRange';
 import { updateJourneySettings } from '../../db/repo';
 import { tokensFor } from '../../lib/themes';
 import { hotelOf } from '../../lib/wallet';
@@ -43,11 +45,12 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
   const treeArt = useArtUrl('tree', 'thumb');
   const placement = s.treeArt?.placement;
   const inHero = placement === 'hero' || (!placement && !!treeArt);
-  const showTree = isXmas || !!placement;
+  const showTree = (isXmas || !!placement) && placement !== 'none';
   const [opening, setOpening] = useState(() => !viewOnly && s.openingAnimation && !seenOpening.has(j.id) && !motionOff);
-  const [playing, setPlaying] = useState(isPlaying());
-  useEffect(() => onAudio(setPlaying), []);
-  useEffect(() => () => void (isPlaying() && stopAmbience()), []);
+  const [ambienceOn, setAmbienceOn] = useState(isPlaying());
+  useEffect(() => onAudio(setAmbienceOn), []);
+  const musicOn = useMusicPlaying(j.id) || ambienceOn;
+  const edit = useContext(DesignEditControl);
   useEffect(() => {
     if (!opening) return;
     seenOpening.add(j.id);
@@ -62,14 +65,7 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
   const base = `/j/${j.id}`;
   const tk = tokensFor(j);
 
-  const toggleSound = async () => {
-    if (playing) return stopAmbience();
-    try {
-      await startAmbience();
-    } catch (e: any) {
-      toast(e.message, 'warn');
-    }
-  };
+
 
   return (
     <div className={`jhome ${isXmas ? 'xmas' : 'themed'}`}>
@@ -88,15 +84,16 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
           <div className="grow" />
           <LanguageButton glass />
           {!viewOnly && <button className="icon-btn glass" aria-label={t('Tìm kiếm')} onClick={() => go(`${base}/search`)}><LuSearch size={20} /></button>}
-          <button className="icon-btn glass" aria-label={playing ? t('Tắt nhạc nền') : t('Bật nhạc nền')} onClick={toggleSound}>{playing ? <LuVolume2 size={20} /> : <LuVolumeX size={20} />}</button>
+          <button className={`icon-btn glass ${musicOn ? 'is-live' : ''}`} aria-label={t('Xưởng âm nhạc')} data-testid="open-music" onClick={() => go(`${base}/music`)}><LuMusic2 size={20} />{musicOn && <span className="live-dot" aria-hidden="true" />}</button>
           {!viewOnly && <button className="icon-btn glass" aria-label={t('Giao diện & ảnh nền')} onClick={() => go(`${base}/appearance`)}><LuPalette size={20} /></button>}
+          {!viewOnly && <button className={`icon-btn glass ${edit.editing ? 'on' : ''}`} aria-pressed={edit.editing} aria-label={t('Chỉnh thiết kế')} data-testid="design-toggle" onClick={() => edit.setEditing(!edit.editing)}><LuPenLine size={19} /></button>}
         </div>
 
         <section className={`hero ${showTree && inHero ? 'hero-tree' : ''}`} style={showTree && inHero ? ({ '--tree-w': `${Math.round(52 * (s.treeArt?.scale ?? 1))}%` } as any) : undefined}>
           <div className="hero-text">
             <p className="hero-kicker">{j.subtitle ? <Tx s="journeys" r={j} f="subtitle" /> : j.destinations.join(' · ')}</p>
             <h1 className="hero-title display"><BalancedTitle text={ct('journeys', j, 'title')} lang={getLang()} /></h1>
-            <p className="hero-dates"><LuCalendar size={14} /> {fmtShort(j.startDate)} – {fmtShort(j.endDate)}, {j.endDate.slice(0, 4)}</p>
+            <p className="hero-dates"><LuCalendar size={14} /> {fmtRange(j.startDate, j.endDate)}</p>
           </div>
           {showTree && inHero && (
             <div className="hero-tree-art" aria-hidden="true">
@@ -149,24 +146,24 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
         </section>
 
         {!viewOnly && <section className="quick-row" aria-label={t('Truy cập nhanh')}>
-          <HomeLink id="documents" path={`${base}/wallet`} label={t('Giấy tờ')} icon={<LuWallet size={22} />} essential />
+          <HomeLink id="documents" path={`${base}/wallet`} label={t('Giấy tờ')} icon={<ArtIcon id="wallet" size={30} fallback={<LuWallet size={22} />} />} essential />
           <HomeLink id="immigration" path={`${base}/travel-doc`} label={t('Thẻ nhập cảnh')} icon={<LuPlane size={22} />} essential />
           <HomeLink id="emergency" path={`${base}/emergency`} label={t('Khẩn cấp')} icon={<LuPhone size={22} />} essential />
         </section>}
 
         {!viewOnly && docs.some(doc => doc.privacy === 'normal' && ['flight', 'train'].includes(doc.category)) && (
-          <div className="quick-row">
+          <div className="quick-row transport-row">
             {docs.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt)).filter(doc => doc.privacy === 'normal' && ['flight', 'train'].includes(doc.category)).slice(0, 3).map(doc => (
               <HomeLink key={doc.id} id={'wallet:' + doc.category} path={`${base}/wallet?d=${encodeURIComponent(doc.id)}`}
-                label={doc.category === 'flight' ? t('Chuyến bay') : t('Tàu')}
-                icon={doc.category === 'flight' ? <LuPlane size={22} /> : <LuTrainFront size={22} />} />
+                label={doc.category === 'flight' ? flightLabel(doc, j.startDate, j.endDate) : [t('Tàu'), doc.train?.trainNumber].filter(Boolean).join(' · ')}
+                icon={doc.category === 'flight' ? <ArtIcon id="flight" size={30} fallback={<LuPlane size={22} />} /> : <ArtIcon id="train" size={30} fallback={<LuTrainFront size={22} />} />} />
             ))}
           </div>
         )}
         {hotel && (
           <section className="glass-card hotel-card design-anchor" style={designStyle(hotelDesign)}>
             <DesignPencil target="hotel" label={t('Khách sạn')} />
-            <p className="muted xsmall"><DesignVisual design={hotelDesign} fallback={null} /> {hotelDesign.label || t('KHÁCH SẠN · thông tin bạn cung cấp')}</p>
+            <p className="muted xsmall hotel-kicker"><DesignVisual design={hotelDesign} fallback={<ArtIcon id="hotel" size={22} fallback={null} />} /> {hotelDesign.label || t('KHÁCH SẠN · thông tin bạn cung cấp')}</p>
             <h3>{hotel.name}</h3>
             {hotel.addressZh && <p className="zh big-zh" lang="zh-CN">{hotel.addressZh}</p>}
             {hotel.addressEn && <p className="small muted">{hotel.addressEn}</p>}
@@ -231,12 +228,22 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
  * is always computed (never stored) and shown large inline. */
 function CountdownLine({ days, city }: { days: number; city: string }) {
   const tpl = city ? t('Còn {0} ngày nữa là đến chuyến đi {1}') : t('Còn {0} ngày nữa');
-  const [a, b = ''] = tpl.replace('{1}', city).split('{0}');
+  // keep a place name on one line ("Thượng Hải", "Demo City") so the sentence never breaks inside it
+  const [a, b = ''] = tpl.replace('{1}', city.replace(/ /g, '\u00a0')).split('{0}');
   return (
     <p className="countdown" data-testid="countdown-line">
       {a}<b className="big-num">{days}</b>{b}
     </p>
   );
+}
+
+/** Outbound / return from the record itself (direction, else departure date vs. trip dates); never invented. */
+function flightLabel(doc: WalletDoc, start: string, end: string) {
+  const f = doc.flight;
+  const mid = start && end ? new Date((Date.parse(start) + Date.parse(end)) / 2).toISOString().slice(0, 10) : '';
+  const direction = f?.direction && f.direction !== 'other' ? f.direction : f?.depDate && mid ? (f.depDate <= mid ? 'outbound' : 'return') : undefined;
+  const name = direction === 'outbound' ? t('Chuyến bay đi') : direction === 'return' ? t('Chuyến bay về') : t('Chuyến bay');
+  return [name, f?.flightNumber?.replace(/\s+/g, ' ').trim()].filter(Boolean).join(' · ');
 }
 
 function HomeLink({ id, path, label, icon, essential = false }: { id: string; path: string; label: string; icon: any; essential?: boolean }) {

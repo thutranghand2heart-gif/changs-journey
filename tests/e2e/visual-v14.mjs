@@ -108,7 +108,7 @@ try {
   await go(trip + '/music');
   await page.getByLabel('Tên danh sách phát').fill('Synthetic playlist');
   await page.getByRole('button', { name: 'Tạo danh sách phát' }).click();
-  await page.getByRole('button', { name: 'Nhập tệp nhạc' }).waitFor();
+  await page.getByTestId('music-import-empty').waitFor();
   await shot('11-music-studio');
   await go(trip + '/share');
   await page.getByLabel('Hành trình', { exact: true }).check();

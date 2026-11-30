@@ -41,7 +41,8 @@ export interface TreeDesign {
   opacity?: number;
   locked?: boolean;
   blobId?: ID;
-  placement?: 'hero' | 'fixed' | 'home' | 'journey';
+  /** hero = top of Trip Home · journey = fixed backdrop on every tab · home = scrolls with Trip Home · none = hidden (V1.4.1) · fixed = legacy fixed on Trip Home */
+  placement?: 'hero' | 'fixed' | 'home' | 'journey' | 'none';
 }
 
 export interface EffectDesign {
@@ -76,7 +77,7 @@ export interface ComponentDesign {
 export type DesignMap = Record<string, ComponentDesign>;
 export interface DesignPreset { id: ID; name: string; components: DesignMap }
 
-export interface MusicTrack { blobId: ID; label: string }
+export interface MusicTrack { blobId: ID; label: string; /** seconds, measured at import (V1.4.1, optional) */ duration?: number }
 export interface MusicPlaylist { id: ID; name: string; tracks: MusicTrack[]; coverBlobId?: ID }
 export interface MusicDesign {
   ambience?: MusicTrack;

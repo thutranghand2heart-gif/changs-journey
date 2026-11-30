@@ -128,15 +128,36 @@ try {
   assert.ok(journey.settings.treeArt.scale > 1);
   assert.equal(journey.settings.treeArt.placement, 'journey');
 
-  for (const placement of ['hero', 'fixed', 'home', 'journey']) {
+  for (const placement of ['hero', 'home', 'journey', 'none']) {
     await route(p, origin, tripPath + '/appearance');
     await tree.getByRole('button', { name: 'Sửa', exact: true }).click();
     await tree.getByLabel('Vị trí hiển thị').selectOption(placement);
     await tree.getByRole('button', { name: 'Lưu', exact: true }).click();
     await tree.getByRole('button', { name: 'Sửa', exact: true }).waitFor();
     await route(p, origin, tripPath);
+    if (placement === 'none') {
+      await p.locator('.jhome').waitFor();
+      assert.equal(await p.locator('.tree-stage, .hero-tree-art').count(), 0, 'hidden artwork renders nothing');
+      await route(p, origin, tripPath + '/map');
+      assert.equal(await p.locator('.tree-stage').count(), 0);
+      continue;
+    }
     const target = placement === 'hero' ? '.hero-tree-art' : placement === 'home' ? '.tree-stage.tree-home' : '.tree-stage';
     await p.locator(target).waitFor();
+    if (placement === 'home') {
+      // scrolls with the content (not pinned): its page position moves when the window scrolls
+      const before = await p.locator(target).evaluate(el => el.getBoundingClientRect().top);
+      await p.evaluate(() => scrollTo(0, 300));
+      const after = await p.locator(target).evaluate(el => el.getBoundingClientRect().top);
+      assert.ok(before - after > 200, 'scroll-with-content tree moves with the page');
+      await p.evaluate(() => scrollTo(0, 0));
+    }
+    if (placement === 'journey') {
+      const before = await p.locator(target).evaluate(el => el.getBoundingClientRect().top);
+      await p.evaluate(() => scrollTo(0, 300));
+      assert.equal(await p.locator(target).evaluate(el => el.getBoundingClientRect().top), before, 'fixed backdrop stays put');
+      await p.evaluate(() => scrollTo(0, 0));
+    }
     if (placement !== 'hero') {
       assert.equal(await p.locator(target).evaluate(el => getComputedStyle(el).position), placement === 'home' ? 'absolute' : 'fixed');
       assert.equal(await p.locator(target).evaluate(el => getComputedStyle(el).pointerEvents), 'none');
@@ -145,7 +166,7 @@ try {
     assert.equal(await p.locator('.tree-stage').count(), placement === 'journey' ? 1 : 0);
   }
   await route(p, origin, tripPath + '/appearance');
-  console.log('✔ Four tree placements and non-interactive decoration across tabs');
+  console.log('✔ Four distinct tree modes (top, fixed backdrop, scroll with content, hidden) and non-interactive decoration');
 
   const sticker = p.getByTestId('sticker-settings');
   await choose(p, sticker.getByTestId('sticker-import'), 'tests/fixtures/ticket.png');
@@ -199,8 +220,11 @@ try {
   await p.getByRole('button', { name: 'Tạo danh sách phát' }).click();
   await choose(p, p.getByRole('button', { name: 'Đổi ảnh bìa danh sách phát' }), 'tests/fixtures/ticket.png');
   await p.locator('.music-artwork img').waitFor();
-  await choose(p, p.getByRole('button', { name: 'Nhập tệp nhạc' }), testAudio());
-  await p.getByRole('button', { name: 'Phát', exact: true }).last().click();
+  // empty library shows an explicit import button inside the player card
+  await choose(p, p.getByTestId('music-import-empty'), testAudio());
+  await p.getByRole('button', { name: 'Phát: synthetic-silence', exact: true }).waitFor();
+  assert.equal((await dbRows(p, 'journeys'))[0].settings.music.playlists.find(list => list.name === 'Synthetic playlist').tracks.length, 1);
+  await p.getByTestId('music-play').click();
   await p.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
   await p.getByLabel('Tiến trình phát', { exact: true }).waitFor();
   await route(p, origin, tripPath + '/map');
@@ -218,10 +242,8 @@ try {
   console.log('✔ Ambient audio import and independent playback across navigation');
   if (process.env.TEST_AUDIO_DIR) {
     for (const name of ['synth.mp3', 'synth.m4a']) {
-      await choose(p, p.getByRole('button', { name: 'Nhập tệp nhạc' }), join(process.env.TEST_AUDIO_DIR, name));
-      const track = p.getByLabel('Tên hiển thị').filter({ visible: true });
-      await p.waitForFunction(expected => Array.from(document.querySelectorAll('input')).some(input => input.value === expected), name);
-      await track.last().locator('../..').getByRole('button', { name: 'Phát', exact: true }).click();
+      await choose(p, p.getByRole('button', { name: 'Nhập nhạc', exact: true }), join(process.env.TEST_AUDIO_DIR, name));
+      await p.getByRole('button', { name: 'Phát: synth', exact: true }).nth(name.endsWith('mp3') ? 0 : 1).click();
       await p.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
       await p.getByRole('button', { name: 'Tạm dừng', exact: true }).click();
     }
@@ -250,7 +272,7 @@ try {
   assert.equal(copy.shareMode, 'view');
   assert.deepEqual(copy.settings.treeArt, journey.settings.treeArt);
   assert.deepEqual(copy.settings.seasonal, journey.settings.seasonal);
-  assert.equal(copy.settings.music.playlists[0].tracks[0].label, 'synthetic-silence.wav');
+  assert.equal(copy.settings.music.playlists[0].tracks[0].label, 'synthetic-silence');
   assert.notEqual(copy.settings.countdownStickerBlobId, journey.settings.countdownStickerBlobId);
   assert.equal((await dbRows(q, 'docs')).length, 0);
   assert.equal((await dbRows(q, 'expenses')).length, 0);
@@ -335,7 +357,7 @@ try {
   await p.getByText('Đã khôi phục “Winter Lights Demo” thành chuyến đi mới').waitFor();
   const restored = (await dbRows(p, 'journeys')).find(item => item.id !== journey.id);
   assert.ok(restored);
-  assert.equal(restored.settings.music.playlists[0].tracks[0].label, 'synthetic-silence.wav');
+  assert.equal(restored.settings.music.playlists[0].tracks[0].label, 'synthetic-silence');
   assert.notEqual(restored.settings.music.playlists[0].tracks[0].blobId, journey.settings.music.playlists[0].tracks[0].blobId);
   assert.deepEqual(restored.settings.treeArt, journey.settings.treeArt);
   console.log('✔ Backup preview and restore as a new trip with design and music');
