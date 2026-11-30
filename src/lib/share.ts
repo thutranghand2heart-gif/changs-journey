@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
-import type { BlobRecord, Journey, JourneySettings, StoreName } from '../db/schema';
+import type { BlobRecord, ContentTranslation, Journey, JourneySettings, StoreName } from '../db/schema';
+import { FIELD_REGISTRY, LANGS, getField, hashText, txId } from './contentI18n';
 import { SCHEMA_VERSION } from '../db/schema';
 import { isSealed, openSealed, sealBackup, sha256Hex } from './crypto';
 import type { Dataset, Records } from './backup';
@@ -15,7 +16,7 @@ const ID = /^[A-Za-z0-9_-]{1,120}$/;
 const PATH = /^(manifest\.json|data\.json|blobs\/[A-Za-z0-9_-]{1,120}\.bin)$/;
 const IMAGE = /^image\/(png|jpeg|webp|gif|avif)$/;
 const AUDIO = /^audio\/(mpeg|mp4|aac|wav|x-wav|ogg|webm|flac)$/;
-const STORES = ['journeys', 'days', 'activities', 'places', 'memories', 'storypages', 'poses', 'food', 'postcards', 'capsules', 'docs', 'attachments', 'expenses', 'blobs'] as const;
+const STORES = ['journeys', 'days', 'activities', 'places', 'memories', 'storypages', 'poses', 'food', 'postcards', 'capsules', 'docs', 'attachments', 'expenses', 'blobs', 'translations'] as const;
 export type ShareMode = 'view' | 'editable';
 export interface ShareSelection { design: boolean; music: boolean; itinerary: boolean; memories: boolean; storybook: boolean; poses: boolean; food: boolean; postcards: boolean; capsules?: boolean; identity?: boolean; tickets?: boolean; payments?: boolean }
 interface ShareManifest {
@@ -157,6 +158,10 @@ export function selectShareData(
     const present = new Set(clean.attachments.map(att => att.id));
     for (const doc of clean.docs ?? []) doc.attachmentIds = doc.attachmentIds.filter((id: string) => present.has(id));
   }
+  // V1.4.3: saved translations of the shared text travel with it, so the recipient can switch languages too.
+  // Only translations whose source text is exactly what is being shared are included (nothing of excluded or
+  // stripped fields can leak through a translation).
+  clean.translations = sharedTranslations(source.stores.translations as ContentTranslation[] | undefined, clean, journey.id);
   clean.blobs = [];
   const blobs = new Map<string, Uint8Array>();
   for (const id of used) {
@@ -212,6 +217,18 @@ function readStoredZip(bytes: Uint8Array): Map<string, Uint8Array> {
   }
   valid(offset === centralStart);
   return files;
+}
+
+const TX_STORES = new Set(FIELD_REGISTRY.map(entry => entry.store));
+export function sharedTranslations(rows: ContentTranslation[] | undefined, stores: Records, journeyId: string): ContentTranslation[] {
+  const records = new Map<string, any>();
+  for (const store of TX_STORES) for (const row of stores[store] ?? []) if (row?.id) records.set(store + '|' + row.id, row);
+  return (rows ?? []).filter(tr => {
+    if (!tr || tr.journeyId !== journeyId || !LANGS.includes(tr.lang) || typeof tr.text !== 'string' || !tr.text.trim()) return false;
+    const row = records.get(tr.store + '|' + tr.recordId);
+    const original = row && getField(row, tr.field);
+    return typeof original === 'string' && !!original.trim() && hashText(original.trim()) === tr.srcHash;
+  }).map(({ id: _id, ...tr }) => ({ ...tr, id: txId(tr.store, tr.recordId, tr.field, tr.lang), source: tr.source === 'manual' ? 'manual' : 'machine' }) as ContentTranslation);
 }
 
 export function shareSize(data: Dataset): number {
@@ -280,6 +297,13 @@ function validateRows(stores: Records) {
     if (store === 'journeys') continue;
     const rows = stores[store] ?? [];
     valid(Array.isArray(rows) && rows.length <= 2000);
+    if (store === 'translations') {
+      for (const row of rows) valid(row && row.journeyId === journey.id && typeof row.text === 'string' && row.text.length <= 20000 &&
+        TX_STORES.has(row.store) && typeof row.recordId === 'string' && ID.test(row.recordId) && typeof row.field === 'string' &&
+        /^[\w.]{1,80}$/.test(row.field) && LANGS.includes(row.lang) && row.id === txId(row.store, row.recordId, row.field, row.lang) &&
+        ids.has(row.recordId));
+      continue;
+    }
     for (const row of rows) {
       valid(row && typeof row.id === 'string' && ID.test(row.id) && row.journeyId === journey.id && !ids.has(row.id) && !row.encrypted);
       ids.add(row.id);
