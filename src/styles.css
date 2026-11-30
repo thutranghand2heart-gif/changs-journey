@@ -968,3 +968,9 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .feature-design-title { display: inline-flex; gap: 9px; align-items: center; flex-wrap: wrap; }
 .feature-design-title .design-visual img { max-height: 52px; }
 .feature-design-title .design-pencil { position: static; }
+
+/* V1.4 Wallet — read-only record (View Only Personal Share) */
+.record-facts { display: grid; gap: 8px; margin: 0; }
+.record-facts > div { display: grid; gap: 2px; }
+.record-facts dt { margin: 0; }
+.record-facts dd { margin: 0; overflow-wrap: anywhere; }

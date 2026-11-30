@@ -287,7 +287,19 @@ try {
   await reopened.getByRole('button', { name: 'Nhập thành bản sao' }).click();
   await reopened.getByText('Chỉ xem', { exact: true }).waitFor();
   await reopened.locator('.tabbar').getByRole('button', { name: 'Ví', exact: true }).click();
-  await reopened.getByRole('heading', { name: 'Demo flight' }).waitFor();
+  // View Only Wallet uses the original Wallet layout, read-only
+  await reopened.locator('.area-wallet[data-wallet-mode="view"]').waitFor();
+  const viewCard = reopened.locator('.doc-card', { hasText: 'Demo flight' });
+  await viewCard.waitFor();
+  assert.equal(await reopened.getByRole('button', { name: 'Thêm giấy tờ' }).count(), 0);
+  assert.equal(await reopened.getByRole('button', { name: 'Liên kết với hồ sơ hiện có' }).count(), 0);
+  await viewCard.locator('.doc-main').click();
+  const record = reopened.getByTestId('wallet-record-view');
+  await record.waitFor();
+  assert.equal(await record.locator('input, select, textarea').count(), 0);
+  assert.equal(await reopened.getByRole('button', { name: 'Xóa hồ sơ' }).count(), 0);
+  assert.equal(await reopened.getByRole('button', { name: 'Xóa tệp' }).count(), 0);
+  assert.equal(await reopened.getByRole('button', { name: 'Lưu', exact: true }).count(), 0);
   assert.equal((await dbRows(reopened, 'expenses')).length, 0);
   console.log('✔ Sensitive ticket opt-in requires confirmation and password; a wrong attempt leaves the recipient intact');
 

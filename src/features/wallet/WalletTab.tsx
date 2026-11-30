@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { LuPlus, LuFileText, LuLock, LuCopy, LuX, LuZoomIn, LuZoomOut, LuReceipt, LuExternalLink, LuLink, LuPaperclip, LuImage, LuQrCode, LuUnlink, LuTrash2 } from 'react-icons/lu';
-import type { Activity, Attachment, AttachmentKind, BookingStatus, Day, PaymentStatus, WalletDoc } from '../../db/schema';
+import type { Activity, Attachment, AttachmentKind, BookingStatus, Day, Expense, PaymentStatus, WalletDoc } from '../../db/schema';
 import { db, updateJourney } from '../../db/repo';
 import { Confirm, Field, go, lockScroll, PageHeader, pickFiles, queryParam, Sheet, unlockScroll, useBlobUrl, useStore, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
@@ -30,11 +30,13 @@ export const ATT_KIND: Record<AttachmentKind, string> = {
   eticket: tr('Vé điện tử (E-Ticket)'), confirmation: tr('Xác nhận đặt chỗ'), 'boarding-pass': tr('Thẻ lên máy bay'), qr: tr('Mã QR'), photo: tr('Ảnh'), screenshot: tr('Ảnh chụp màn hình'), receipt: tr('Biên lai thanh toán'), other: tr('Tài liệu khác'),
 };
 
-export function WalletTab() {
+/** viewOnly: the original Wallet layout for a View Only Personal Share — same cards, filters and viewer, no editing. */
+export function WalletTab({ viewOnly = false }: { viewOnly?: boolean }) {
   const { journey: j, days, activities } = useJourney();
   const { settings: global } = useApp();
   const docs = useStore<WalletDoc>('docs', j.id);
   const atts = useStore<Attachment>('attachments', j.id);
+  const expenses = useStore<Expense>('expenses', j.id);
   const [cat, setCat] = useState('all');
   const [day, setDay] = useState('all');
   const [open, setOpen] = useState<string | null>(queryParam('d'));
@@ -65,7 +67,7 @@ export function WalletTab() {
             </span>
           </span>
         </button>
-        {!isBooking(d) && (
+        {!isBooking(d) && !viewOnly && (
           <button className="btn small ghost" onClick={() => setLinking(d)}><LuLink size={14} /> {t('Liên kết với hồ sơ hiện có')}</button>
         )}
       </div>
@@ -73,14 +75,15 @@ export function WalletTab() {
   };
 
   return (
-    <div className="page area-wallet">
-      <PageHeader title={<FeatureDesignTitle target="tab-wallet" label={t('wallet')} />} sub={t('Vé, QR, đặt chỗ & giấy tờ')} right={<button className="icon-btn" aria-label={t('Thêm giấy tờ')} onClick={() => setAdding(true)}><LuPlus size={20} /></button>} />
-      <div className="row gap-s">
+    <div className="page area-wallet" data-wallet-mode={viewOnly ? 'view' : 'edit'}>
+      <PageHeader title={<FeatureDesignTitle target="tab-wallet" label={t('wallet')} />} sub={viewOnly ? `${t('Vé, QR, đặt chỗ & giấy tờ')} · ${t('Chỉ xem')}` : t('Vé, QR, đặt chỗ & giấy tờ')} right={!viewOnly && <button className="icon-btn" aria-label={t('Thêm giấy tờ')} onClick={() => setAdding(true)}><LuPlus size={20} /></button>} />
+      {viewOnly && !docs.length && !expenses.length && <p className="muted">{t('Tệp chia sẻ không chứa giấy tờ hoặc dữ liệu thanh toán.')}</p>}
+      {!viewOnly && <div className="row gap-s">
         <button className="btn small" onClick={() => setAdding(true)}><LuPlus size={14} /> {t('Thêm giấy tờ')}</button>
         <button className="btn small ghost" onClick={() => go(`/j/${j.id}/budget`)}><LuReceipt size={14} /> {t('Ngân sách')}</button>
         <button className="btn small ghost" onClick={() => go(`/j/${j.id}/travel-doc`)}>🛂 {t('Thẻ nhập cảnh')}</button>
-      </div>
-      <div className="row gap-s">
+      </div>}
+      {(!viewOnly || docs.length > 0) && <div className="row gap-s">
         <select value={cat} onChange={(e: any) => setCat(e.target.value)} aria-label={t('Lọc theo loại')}>
           <option value="all">{t('Mọi loại')}</option>
           {Object.entries(DOC_CATS).map(([k, l]) => <option key={k} value={k}>{DOC_ICON[k as WalletDoc['category']]} {t(l)}</option>)}
@@ -89,13 +92,15 @@ export function WalletTab() {
           <option value="all">{t('Mọi ngày')}</option>
           {days.map((d) => <option key={d.id} value={d.id}>{t('Ngày {0}', d.index)}</option>)}
         </select>
-      </div>
+      </div>}
 
-      <h3 className="section-title">{t('Đặt chỗ & vé')}</h3>
-      <div className="doc-list">
-        {bookings.map(card)}
-        {!bookings.length && <p className="muted small">{t('Chưa có hồ sơ đặt chỗ nào ở đây.')}</p>}
-      </div>
+      {(!viewOnly || docs.length > 0) && <>
+        <h3 className="section-title">{t('Đặt chỗ & vé')}</h3>
+        <div className="doc-list">
+          {bookings.map(card)}
+          {!bookings.length && <p className="muted small">{t('Chưa có hồ sơ đặt chỗ nào ở đây.')}</p>}
+        </div>
+      </>}
 
       {standalone.length > 0 && (
         <>
@@ -110,13 +115,25 @@ export function WalletTab() {
           <h3 className="section-title">{t('Tệp chưa liên kết')}</h3>
           <div className="doc-list">
             {orphans.map((a) => (
-              <AttachmentRow key={a.id} a={a} docs={docs} onOpen={() => setViewing(a)} />
+              <AttachmentRow key={a.id} a={a} docs={docs} onOpen={() => setViewing(a)} readOnly={viewOnly} />
             ))}
           </div>
         </>
       )}
 
-      {sel && <RecordSheet d={sel} docs={docs} atts={atts} days={days} acts={activities} onClose={() => setOpen(null)} onView={setViewing} />}
+      {viewOnly && expenses.length > 0 && <>
+        <h3 className="section-title">{t('Ngân sách')}</h3>
+        <div className="doc-list" data-testid="wallet-view-expenses">
+          {expenses.map((x) => <div key={x.id} className="doc-card glass-card">
+            <div className="doc-main"><span className="doc-ic">🧾</span><span className="grow"><b>{x.title}</b>
+              <span className="muted xsmall block">{x.payments.map((p) => `${p.amount} ${x.currency}`).join(' · ')}</span></span></div>
+          </div>)}
+        </div>
+      </>}
+
+      {sel && (viewOnly
+        ? <RecordView d={sel} docs={docs} atts={atts} days={days} acts={activities} onClose={() => setOpen(null)} onView={setViewing} />
+        : <RecordSheet d={sel} docs={docs} atts={atts} days={days} acts={activities} onClose={() => setOpen(null)} onView={setViewing} />)}
       {adding && <AddSheet docs={docs} onClose={() => setAdding(false)} onOpenRecord={(id) => (setAdding(false), setOpen(id))} />}
       {linking && <LinkSheet src={linking} docs={docs} onClose={() => setLinking(null)} />}
       {viewing && <DocViewer att={viewing} onClose={() => setViewing(null)} />}
@@ -248,7 +265,7 @@ function LinkSheet({ src, docs, onClose }: { src: WalletDoc; docs: WalletDoc[]; 
   );
 }
 
-function AttachmentRow({ a, docs, onOpen, onUnlink }: { a: Attachment; docs: WalletDoc[]; onOpen: () => void; onUnlink?: () => void }) {
+function AttachmentRow({ a, docs, onOpen, onUnlink, readOnly = false }: { a: Attachment; docs: WalletDoc[]; onOpen: () => void; onUnlink?: () => void; readOnly?: boolean }) {
   const toast = useToast();
   const [del, setDel] = useState(false);
   const refs = referencesOf(a.id, docs);
@@ -262,8 +279,8 @@ function AttachmentRow({ a, docs, onOpen, onUnlink }: { a: Attachment; docs: Wal
           {a.lastOpenedOkAt && <span className="ok-text xsmall block">✓ {t('Đã mở được trên thiết bị này')}</span>}
         </span>
       </button>
-      {onUnlink && <button className="icon-btn" aria-label={t('Gỡ liên kết')} onClick={onUnlink}><LuUnlink size={16} /></button>}
-      <button className="icon-btn" aria-label={t('Xóa tệp')} onClick={() => setDel(true)}><LuTrash2 size={16} /></button>
+      {onUnlink && !readOnly && <button className="icon-btn" aria-label={t('Gỡ liên kết')} onClick={onUnlink}><LuUnlink size={16} /></button>}
+      {!readOnly && <button className="icon-btn" aria-label={t('Xóa tệp')} onClick={() => setDel(true)}><LuTrash2 size={16} /></button>}
       <Confirm
         open={del}
         danger
@@ -431,6 +448,51 @@ function RecordSheet({ d, docs, atts, days, acts, onClose, onView }: { d: Wallet
         onClose={() => setDel(false)}
       />
       {pickExisting && <PickAttachments d={d} atts={atts} docs={docs} onClose={() => setPickExisting(false)} />}
+    </Sheet>
+  );
+}
+
+/** Read-only record for View Only shares: the same facts the owner sees, without any editing control. */
+function RecordView({ d, docs, atts, days, acts, onClose, onView }: { d: WalletDoc; docs: WalletDoc[]; atts: Attachment[]; days: Day[]; acts: Activity[]; onClose: () => void; onView: (a: Attachment) => void }) {
+  const toast = useToast();
+  const mine = attIds(d).map((id) => atts.find((a) => a.id === id)).filter(Boolean) as Attachment[];
+  const day = days.find((x) => x.id === d.dayId);
+  const h = d.hotel;
+  const tr0 = d.train;
+  const rows: [string, string | undefined][] = [
+    [t('Loại'), t(DOC_CATS[d.category])],
+    [t('Trạng thái đặt chỗ'), t(BOOKING_LABEL[d.bookingStatus])],
+    [t('Thanh toán'), d.paymentStatus && d.paymentStatus !== 'unknown' ? t(PAYMENT_LABEL[d.paymentStatus]) : undefined],
+    [t('Ngày'), day ? `${t('Ngày {0}', day.index)}: ${day.title}` : undefined],
+    [t('Chuyến bay'), d.category === 'flight' && d.flight ? flightLine(d.flight, getLang()) : undefined],
+    [t('Tàu'), d.category === 'train' && tr0 ? [tr0.trainNumber, tr0.date, [tr0.depStation, tr0.depTime].filter(Boolean).join(' '), '→', [tr0.arrStation, tr0.arrTime].filter(Boolean).join(' ')].filter(Boolean).join(' · ').replace(' · → · ', ' → ') : undefined],
+    [t('Tên khách sạn'), d.category === 'hotel' ? [h?.name, h?.nameZh].filter(Boolean).join(' · ') || undefined : undefined],
+    [t('Địa chỉ tiếng Trung / địa phương'), d.category === 'hotel' ? h?.addressZh : undefined],
+    [t('Địa chỉ tiếng Anh'), d.category === 'hotel' ? h?.addressEn : undefined],
+    [t('Điện thoại'), d.category === 'hotel' ? h?.phone : undefined],
+    [t('Mã đặt phòng'), d.category === 'hotel' ? h?.bookingRef : undefined],
+    [t('Nhận phòng'), d.category === 'hotel' ? h?.checkIn : undefined],
+    [t('Trả phòng'), d.category === 'hotel' ? h?.checkOut : undefined],
+  ];
+  const linked = d.activityIds.map((id) => acts.find((a) => a.id === id)?.title).filter(Boolean) as string[];
+  return (
+    <Sheet open onClose={onClose} title={d.title || t('Giấy tờ')} full>
+      <div className="stack" data-testid="wallet-record-view">
+        <section className="card stack-s" aria-label={t('Tệp đính kèm')}>
+          <h4><LuPaperclip size={14} /> {t('Tệp đính kèm')} ({mine.length})</h4>
+          {mine.map((a) => <AttachmentRow key={a.id} a={a} docs={docs} onOpen={() => onView(a)} readOnly />)}
+          {!mine.length && <p className="muted small">{t('Chưa có tệp nào.')}</p>}
+        </section>
+        <section className="card stack-s">
+          <h4><Tx s="docs" r={d} f="title" /></h4>
+          <dl className="record-facts">
+            {rows.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt className="muted xsmall">{k}</dt><dd>{v}</dd></div>)}
+          </dl>
+        </section>
+        {linked.length > 0 && <section className="card stack-s"><h4>{t('Liên kết hoạt động')}</h4><div className="row wrap gap-s">{linked.map((x) => <span key={x} className="chip">{x}</span>)}</div></section>}
+        {d.details && <section className="card stack-s"><h4>{t('Ghi chú')}</h4><p className="note"><Tx s="docs" r={d} f="details" /></p>
+          <button className="btn small ghost" onClick={async () => toast((await copyText(d.details)) ? t('Đã sao chép chi tiết') : t('Không sao chép được'))}><LuCopy size={14} /> {t('Sao chép chi tiết')}</button></section>}
+      </div>
     </Sheet>
   );
 }

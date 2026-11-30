@@ -144,6 +144,7 @@ function ViewOnlyRoute({ tab, detail }: { tab?: string; detail?: string }) {
   if (tab === 'food') return <FoodPassport viewOnly />;
   if (tab === 'capsules') return <Capsules viewOnly />;
   if (tab === 'magic') return <MagicPage viewOnly />;
+  if (tab === 'wallet') return <WalletTab viewOnly />;
   return <SharedJourney tab={tab} />;
 }
 
