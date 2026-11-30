@@ -65,7 +65,9 @@ try {
   const tripPath = '/j/demo-journey';
   await p.getByRole('button', { name: 'Chỉnh thiết kế', exact: true }).click();
   const targets = [
-    ['map', 'tab-map'], ['wallet', 'tab-wallet'], ['budget', 'library:budget'],
+    ['map', ['tab-map', 'card:place']], ['wallet', 'tab-wallet'], ['budget', ['library:budget', 'card:expense']],
+    ['storybook', 'card:story-page'], ['food', 'card:food'], ['capsules', 'card:capsule'],
+    ['language', 'card:phrase'], ['transport', 'card:transport'], ['checklist', 'card:checklist'], ['memories/book', 'card:memory'],
     ['travel-doc', 'library:travel-doc'], ['emergency', 'library:emergency'],
     ['music', 'library:music'], ['features', 'library'], ['frames', 'library:frames'],
     ['magic', ['advent', 'snow-globe']], ['backup', 'library:/backup'],
@@ -73,14 +75,30 @@ try {
   ];
   for (const [path, target] of targets) {
     await route(p, origin, tripPath + '/' + path);
+    if (path === 'storybook') await p.getByTestId('storybook-skip').click();
     for (const key of [target].flat()) {
-      await p.locator(`[data-design-target="${key}"] .design-pencil`).waitFor();
+      await p.locator(`[data-design-target="${key}"] .design-pencil`).first().waitFor();
     }
   }
   await p.locator('[data-design-target="library:/offline"] .design-pencil').click();
   await p.locator('#component-studio select').nth(1).waitFor();
   assert.equal(await p.locator('#component-studio select').nth(1).inputValue(), 'library:/offline');
+  // A sub-component list (Map place cards) opens its own target and the saved colours re-tint every card
+  await route(p, origin, tripPath + '/map');
+  await p.locator('[data-design-target="card:place"] > .design-pencil').click();
+  await p.locator('#component-studio select').nth(1).waitFor();
+  assert.equal(await p.locator('#component-studio select').nth(1).inputValue(), 'card:place');
+  await p.locator('#component-studio').getByLabel('Màu nền').fill('#7a1f2b');
+  await p.locator('#component-studio').getByLabel('Màu viền').fill('#f0c060');
+  await p.locator('#component-studio').getByRole('button', { name: 'Lưu', exact: true }).click();
+  await route(p, origin, tripPath + '/map');
+  const placeCards = p.locator('[data-design-target="card:place"]');
+  await placeCards.locator('.place-row').first().waitFor();
+  assert.equal(await placeCards.evaluate(el => el.style.getPropertyValue('--card')), '#7a1f2b');
+  const tinted = await placeCards.locator('.place-row').first().evaluate(el => getComputedStyle(el).borderTopColor);
+  assert.equal(tinted, 'rgb(240, 192, 96)');
   await p.getByRole('button', { name: 'Thoát chỉnh thiết kế', exact: true }).click();
+  assert.equal(await p.locator('[data-design-target="card:place"] > .design-pencil').count(), 0);
   console.log('✔ Specialized page design targets open the matching editor');
   await route(p, origin, tripPath);
   await route(p, origin, tripPath + '/appearance');

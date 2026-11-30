@@ -1,4 +1,4 @@
-import { FeatureDesignTitle } from '../../ui/design';
+import { FeatureDesignTitle, DesignCards } from '../../ui/design';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LuHeart, LuPlus, LuImage, LuFan, LuUser, LuHeartHandshake, LuFootprints, LuMoonStar, LuBuilding2, LuSnowflake, LuCamera, LuHand, LuPersonStanding, LuFrame, LuSun, LuPencil, LuX, LuChevronLeft, LuChevronRight } from 'react-icons/lu';
@@ -60,7 +60,7 @@ export function PoseTab({ viewOnly = false }: { viewOnly?: boolean }) {
         <LuImage size={16} /> {album ? t('Nhập nhiều ảnh vào “{0}”', t(album)) : t('Nhập nhiều ảnh tham khảo')}
       </button>}
       {photoPoses.length > 0 && (
-        <div className="pose-grid" data-testid="pose-album-grid">
+        <DesignCards className="pose-grid" testId="pose-album-grid" target="card:pose" label={t('Thẻ tạo dáng')}>
           {photoPoses.map((p) => (
             <button key={p.id} className={`pose-card cat-${p.category}`} onClick={() => setOpen(p.id)}>
               <BlobImg id={p.refBlobIds[0]} className="pose-img" />
@@ -71,10 +71,10 @@ export function PoseTab({ viewOnly = false }: { viewOnly?: boolean }) {
               {p.favorite && <span className="fav" aria-label={t('♥ Yêu thích')}><LuHeart size={16} /></span>}
             </button>
           ))}
-        </div>
+        </DesignCards>
       )}
       {ideaPoses.length > 0 && (
-        <section className="pose-ideas" data-testid="pose-ideas">
+        <DesignCards as="section" className="pose-ideas" testId="pose-ideas" target="card:pose" label={t('Thẻ tạo dáng')}>
           <h3 className="section-title">{photoPoses.length ? t('Ý tưởng chưa có ảnh') : t('Ý tưởng tạo dáng')}</h3>
           {ideaPoses.map((p) => (
             <button key={p.id} className="pose-row" onClick={() => setOpen(p.id)}>
@@ -86,7 +86,7 @@ export function PoseTab({ viewOnly = false }: { viewOnly?: boolean }) {
               {p.favorite && <LuHeart size={14} />}
             </button>
           ))}
-        </section>
+        </DesignCards>
       )}
       {!list.length && <p className="muted center">{t('Chưa có dáng nào trong mục này.')}</p>}
       {sel && (viewOnly ? <PoseView p={sel} acts={activities} onClose={() => setOpen(null)} /> : <PoseSheet p={sel} acts={activities} onClose={() => setOpen(null)} />)}

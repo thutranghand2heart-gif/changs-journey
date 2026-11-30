@@ -1,4 +1,4 @@
-import { DesignPencil, DesignVisual, designStyle, useComponentDesign, FeatureDesignTitle } from '../../ui/design';
+import { DesignPencil, DesignVisual, designStyle, useComponentDesign, FeatureDesignTitle, DesignCards } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import { LuPlus, LuPencil, LuLock, LuTrash2, LuPlane, LuTrainFront, LuBedDouble, LuUtensils, LuCamera, LuLandmark, LuCoffee, LuSparkles, LuArrowUp, LuArrowDown, LuArrowUpDown, LuClock, LuMapPin } from 'react-icons/lu';
 import type { Activity, ActivityStatus, Day } from '../../db/schema';
@@ -148,6 +148,7 @@ export function insertByTime(list: Activity[], a: Activity): Activity[] {
 function Timeline({ acts, onOpen, placeName, reorder, onMove }: { acts: Activity[]; onOpen: (id: string) => void; placeName: (id?: string) => string | undefined; reorder?: boolean; onMove?: (i: number, dir: -1 | 1) => void }) {
   const { journey: j } = useJourney();
   return (
+    <DesignCards target="card:activity" label={t('Thẻ hoạt động')}>
     <ol className="gold-timeline v13">
       {acts.map((a, i) => {
         const Icon = KIND_ICON[a.kind] ?? LuSparkles;
@@ -186,6 +187,7 @@ function Timeline({ acts, onOpen, placeName, reorder, onMove }: { acts: Activity
         );
       })}
     </ol>
+    </DesignCards>
   );
 }
 

@@ -1,4 +1,4 @@
-import { FeatureDesignTitle } from '../../ui/design';
+import { FeatureDesignTitle, DesignCards } from '../../ui/design';
 import { cityName } from '../../lib/cityNames';
 import { useState } from 'react';
 import { LuPlus, LuStar, LuUtensils } from 'react-icons/lu';
@@ -18,7 +18,7 @@ export function FoodPassport({ viewOnly = false }: { viewOnly?: boolean }) {
   return (
     <div className="page">
       <PageHeader title={<FeatureDesignTitle target="library:food" label={t('Food Passport')} />} back={`/j/${j.id}`} right={!viewOnly && <button className="icon-btn" aria-label={t('Thêm món')} onClick={() => setEdit({ id: uid('f'), journeyId: j.id, city: j.destinations[0] ?? '', dish: '', currency: j.currency, notes: '', photoBlobIds: [], stamped: false, createdAt: nowIso() })}><LuPlus size={20} /></button>} />
-      {cities.map((c) => {
+      <DesignCards className="stack" target="card:food" label={t('Trang hộ chiếu ẩm thực')}>{cities.map((c) => {
         const list = food.filter((f) => f.city === c);
         return (
           <section key={c} className="passport-page glass-card">
@@ -35,7 +35,7 @@ export function FoodPassport({ viewOnly = false }: { viewOnly?: boolean }) {
             </div>
           </section>
         );
-      })}
+      })}</DesignCards>
       {viewOnly && edit && <Sheet open onClose={() => setEdit(null)} title={edit.dish}>
         <div className="stack">{edit.place && <b>{edit.place}</b>}{edit.notes && <p>{edit.notes}</p>}
           {edit.photoBlobIds.map(id => <BlobImg key={id} id={id} className="share-image" />)}

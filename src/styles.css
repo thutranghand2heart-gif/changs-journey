@@ -974,3 +974,21 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .record-facts > div { display: grid; gap: 2px; }
 .record-facts dt { margin: 0; }
 .record-facts dd { margin: 0; overflow-wrap: anywhere; }
+
+/* V1.4 — DesignCards: one design target re-tints every card of a list (Design Studio, component scope) */
+.design-cards { position: relative; }
+.design-cards > .design-pencil { inset: -6px -4px auto auto; }
+.design-cards[data-dc-alpha] .glass-card,
+.design-cards[data-dc-alpha] .tl-card,
+.design-cards[data-dc-alpha] .pose-card,
+.design-cards[data-dc-alpha] .pose-row { background: color-mix(in srgb, var(--card) var(--dc-alpha), transparent); }
+.design-cards[data-dc-radius] .glass-card,
+.design-cards[data-dc-radius] .tl-card,
+.design-cards[data-dc-radius] .pose-card,
+.design-cards[data-dc-radius] .pose-row,
+.design-cards[data-dc-radius] .story-thumb-img { border-radius: var(--dc-radius); }
+.design-cards[data-dc-glow] .glass-card,
+.design-cards[data-dc-glow] .tl-card,
+.design-cards[data-dc-glow] .pose-card,
+.design-cards[data-dc-glow] .story-thumb-img { box-shadow: 0 0 18px #d5b47780; }
+.design-cards[data-dc-alpha] .passport-page { background: repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 22px, rgba(255,255,255,0.05) 22px 23px), color-mix(in srgb, var(--card) var(--dc-alpha), transparent) !important; }

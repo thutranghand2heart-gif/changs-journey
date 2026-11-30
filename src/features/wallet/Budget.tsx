@@ -1,4 +1,4 @@
-import { FeatureDesignTitle } from '../../ui/design';
+import { FeatureDesignTitle, DesignCards } from '../../ui/design';
 import { useState } from 'react';
 import { LuPlus } from 'react-icons/lu';
 import type { Expense, ExpenseCategory, Payment } from '../../db/schema';
@@ -35,7 +35,7 @@ export function BudgetPage() {
         {[['list', t('Danh sách')], ['cat', t('Theo loại')], ['day', t('Theo ngày')]].map(([k, l]) => <button key={k} className={view === k ? 'on' : ''} onClick={() => setView(k as any)}>{l}</button>)}
       </div>
       {view === 'list' && (
-        <div className="stack-s">
+        <DesignCards className="stack-s" target="card:expense" label={t('Thẻ chi phí')}>
           {expenses.map((e) => (
             <button key={e.id} className="list-row glass-card" onClick={() => setOpen(e.id)}>
               <span className="grow">
@@ -49,7 +49,7 @@ export function BudgetPage() {
             </button>
           ))}
           {!expenses.length && <p className="muted center">{t('Chưa có chi phí.')}</p>}
-        </div>
+        </DesignCards>
       )}
       {view === 'cat' && (
         <div className="stack-s">

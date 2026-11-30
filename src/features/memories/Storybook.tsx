@@ -1,4 +1,4 @@
-import { FeatureDesignTitle } from '../../ui/design';
+import { FeatureDesignTitle, DesignCards } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import { LuPlus, LuCopy, LuArrowUp, LuArrowDown, LuTrash2, LuPencil } from 'react-icons/lu';
 import type { Memory, StoryPage } from '../../db/schema';
@@ -76,7 +76,7 @@ export function StorybookPage({ viewOnly = false }: { viewOnly?: boolean }) {
     <div className={`page area-paper ${justOpened ? 'book-opened' : ''}`}>
       <PageHeader title={<FeatureDesignTitle target="library:storybook" label={t('Storybook')} />} sub={t('{0} trang', pages.length)} back={`/j/${j.id}/memories`} />
       {!page && <p className="xsmall muted">{t('Giấy trang nhật ký Christmas Collection xuất hiện sau khi bạn nhập gói artwork (Cài đặt → Artwork).')}</p>}
-      <div className="story-pages" data-testid="story-pages">
+      <DesignCards className="story-pages" testId="story-pages" target="card:story-page" label={t('Trang Storybook')}>
         {pages.map((p, i) => (
           <figure key={p.id} className="story-thumb">
             <button className="story-thumb-img" data-testid="story-thumb" onClick={() => setView(p.id)} aria-label={t('Xem trang {0}', i + 1)}>
@@ -92,7 +92,7 @@ export function StorybookPage({ viewOnly = false }: { viewOnly?: boolean }) {
             </figcaption>
           </figure>
         ))}
-      </div>
+      </DesignCards>
       {!viewOnly && pages.length > 0 && <button className="btn primary" data-testid="story-add" onClick={() => add()}><LuPlus size={14} /> {t('Thêm trang')}</button>}
       {!viewOnly && !pages.length && (
         <button className="story-empty-page" data-testid="story-empty" onClick={() => add()} style={{ aspectRatio: `1 / ${aspect}` }}>

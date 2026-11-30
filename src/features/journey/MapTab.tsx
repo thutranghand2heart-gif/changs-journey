@@ -1,4 +1,4 @@
-import { FeatureDesignTitle } from '../../ui/design';
+import { FeatureDesignTitle, DesignCards } from '../../ui/design';
 import { useMemo, useState } from 'react';
 import { LuCopy, LuNavigation, LuFootprints, LuPlus, LuStar, LuPencil } from 'react-icons/lu';
 import type { Place } from '../../db/schema';
@@ -66,7 +66,7 @@ export function MapTab({ viewOnly = false }: { viewOnly?: boolean }) {
       <p className="muted xsmall">{t('● dự kiến · 👣 đã đến (bạn tự đóng dấu) · ★ muốn đến. Không theo dõi vị trí. Dẫn đường trực tiếp cần Internet qua Amap.')}</p>
 
       <h3 className="section-title">{t('Địa điểm & địa chỉ (dùng được offline)')}</h3>
-      <div className="stack-s">
+      <DesignCards className="stack-s" target="card:place" label={t('Thẻ địa điểm')}>
         {inCity.map((p) => (
           <div key={p.id} className={`place-row glass-card ${sel === p.id ? 'on' : ''}`}>
             <button className="grow text-left" onClick={() => setSel(p.id)}>
@@ -76,7 +76,7 @@ export function MapTab({ viewOnly = false }: { viewOnly?: boolean }) {
             </button>
           </div>
         ))}
-      </div>
+      </DesignCards>
 
       {editing && <PlaceEditor place={editing} onClose={() => setEditing(null)} />}
       <Sheet open={!!selected && !editing} onClose={() => setSel(null)} title={selected ? <Tx s="places" r={selected} f="name" /> : undefined}>

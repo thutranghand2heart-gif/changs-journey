@@ -17,7 +17,10 @@ const visualTargets = [
   ['', '.tree-art img'],
   ['/journey', '.day-card-main'],
   ['/map', '.place-row b'],
+  ['/map', '.place-row'],
   ['/pose', '.pose-card img'],
+  ['/pose', '.pose-card'],
+  ['/food', '.passport-page'],
   ['/food', '.stamp img'],
   ['/memories/book', '.memory-card img'],
   ['/memories/gallery', '.photo-grid img'],
@@ -25,7 +28,15 @@ const visualTargets = [
   ['/postcards', '.postcards .postcard-img'],
   ['/music', '.music-artwork img'],
 ];
+// Re-reads when React swapped the node mid-read (a detached node has an empty computed style).
 const visualState = async (page, selector) => {
+  for (let attempt = 0; ; attempt++) {
+    const state = await readVisual(page, selector).catch(error => (attempt < 9 ? null : Promise.reject(error)));
+    if (state && (state.color || attempt >= 9)) return state;
+    await page.waitForTimeout(150);
+  }
+};
+const readVisual = async (page, selector) => {
   const element = page.locator(selector).first();
   await element.waitFor();
   return element.evaluate(async node => {
@@ -37,7 +48,7 @@ const visualState = async (page, selector) => {
       const digest = await crypto.subtle.digest('SHA-256', bytes);
       image = [node.naturalWidth, node.naturalHeight, Array.from(new Uint8Array(digest))];
     }
-    return { text: node.textContent.trim(), color: style.color, radius: style.borderRadius, image };
+    return { text: node.textContent.trim(), color: style.color, radius: style.borderRadius, background: style.backgroundColor, border: style.borderTopColor, image };
   });
 };
 
@@ -81,7 +92,7 @@ try {
         settings.countdownStickerBlobId = id;
         settings.flight = { speed: 1.2, range: 1.1, size: 1.1 };
         settings.seasonal = { layers: { snow: true }, effects: { snow: { density: .8, opacity: .8 } } };
-        settings.components = { 'tab-home': { label: 'Synthetic home', blobId: id } };
+        settings.components = { 'tab-home': { label: 'Synthetic home', blobId: id }, 'card:place': { background: '#2a4d7a', border: '#fca17a', radius: 22 }, 'card:pose': { border: '#7ad0fc', radius: 9, opacity: .4 }, 'card:food': { background: '#5a2a7a', opacity: .9 } };
         settings.music = { playlists: [{ id: 'fidelity-list', name: 'Synthetic list', coverBlobId: id, tracks: [] }] };
         trips.put(trip);
       };
@@ -94,8 +105,14 @@ try {
   const senderState = new Map();
   for (const [path, selector] of visualTargets) {
     await route(a, start + path);
-    senderState.set(path, await visualState(a, selector));
+    senderState.set(path + selector, await visualState(a, selector));
   }
+  // card designs really apply on the sender (so the recipient comparison is meaningful)
+  assert.equal(senderState.get('/map.place-row').border, 'rgb(252, 161, 122)');
+  assert.equal(senderState.get('/map.place-row').radius, '22px');
+  assert.equal(senderState.get('/pose.pose-card').radius, '9px');
+  assert.equal(senderState.get('/pose.pose-card').border, 'rgb(122, 208, 252)');
+  assert.match(senderState.get('/food.passport-page').background, /^color\(srgb 0\.35/);
   await route(a, start + '/share');
   for (const label of ['Nhạc và danh sách phát','Hành trình','Sách nhật ký','Hộp thời gian đã đến ngày mở','Hộ chiếu ẩm thực','Bưu thiếp']) {
     await a.getByLabel(label, {exact: true}).check();
@@ -142,7 +159,7 @@ try {
     await b.getByTestId('magical-flight').waitFor({state: 'hidden'});
     for (const [path, selector] of visualTargets) {
       await route(b, trip + path);
-      assert.deepEqual(await visualState(b, selector), senderState.get(path), `${mode} ${path}`);
+      assert.deepEqual(await visualState(b, selector), senderState.get(path + selector), `${mode} ${path} ${selector}`);
     }
     await route(b, trip + '/capsules');
     await b.locator('.list-row').first().waitFor();

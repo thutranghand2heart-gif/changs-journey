@@ -1,4 +1,4 @@
-import { FeatureDesignTitle } from '../../ui/design';
+import { FeatureDesignTitle, DesignCards } from '../../ui/design';
 import { useEffect, useState } from 'react';
 import { LuPlus, LuLock, LuFilm, LuLayoutGrid, LuStar, LuMail, LuHourglass, LuDownload, LuBookOpen, LuPencil, LuPause, LuPlay, LuX } from 'react-icons/lu';
 import type { Memory } from '../../db/schema';
@@ -40,7 +40,7 @@ export function MemoriesHub({ view = 'book', viewOnly = false }: { view?: string
         <button className="memory-book-cover" onClick={() => go(`/j/${j.id}/storybook`)} aria-label={t('Storybook')}><img src={coverUrl} alt="" /></button>
       )}
       {view === 'book' && (
-        <div className="memory-book">
+        <DesignCards className="memory-book" target="card:memory" label={t('Trang kỷ niệm')}>
           {days.map((d) => {
             const list = mems.filter((m) => m.dayId === d.id);
             return (
@@ -60,7 +60,7 @@ export function MemoriesHub({ view = 'book', viewOnly = false }: { view?: string
               {mems.filter((m) => !m.dayId).map((m) => <MemoryCard key={m.id} m={m} />)}
             </section>
           )}
-        </div>
+        </DesignCards>
       )}
       {view === 'gallery' && <Gallery memories={publicMemories(mems)} />}
       {view === 'keepsakes' && (

@@ -65,6 +65,10 @@ export function ComponentStudio() {
     'library:/artwork': t('Artwork'), 'library:music': t('Xưởng âm nhạc'), 'library:share': t('Chia sẻ cá nhân'),
     'library:/offline': t('Sẵn sàng offline'),
     'library:travel-doc': t('Thẻ nhập cảnh'), 'library:emergency': t('Khẩn cấp'), 'library:transport': t('Di chuyển'),
+    'card:activity': t('Thẻ hoạt động'), 'card:place': t('Thẻ địa điểm'), 'card:pose': t('Thẻ tạo dáng'),
+    'card:story-page': t('Trang Storybook'), 'card:memory': t('Trang kỷ niệm'), 'card:food': t('Trang hộ chiếu ẩm thực'),
+    'card:expense': t('Thẻ chi phí'), 'card:capsule': t('Thẻ hộp thời gian'), 'card:phrase': t('Thẻ câu nói'),
+    'card:transport': t('Thẻ di chuyển'), 'card:checklist': t('Nhóm checklist'),
   };
 
   const write = (components: DesignMap) => {
@@ -215,7 +219,7 @@ export function ComponentStudio() {
     ['y', t('Dọc'), -20, 20], ['gap', t('Khoảng cách'), 0, 24], ['rotation', t('Góc xoay'), -180, 180],
     ['opacity', t('Độ trong suốt'), .15, 1], ['radius', t('Bo góc'), 0, 32], ['order', t('Thứ tự hiển thị'), -10, 10],
   ] as const;
-  const required = target.startsWith('tab-') || target.startsWith('wallet:') || ['countdown', 'timeline', 'hotel', 'library', 'library:appearance'].includes(target) || ['documents', 'immigration', 'emergency', 'library:travel-doc', 'library:emergency'].includes(target);
+  const required = target.startsWith('tab-') || target.startsWith('wallet:') || target.startsWith('card:') || ['countdown', 'timeline', 'hotel', 'library', 'library:appearance'].includes(target) || ['documents', 'immigration', 'emergency', 'library:travel-doc', 'library:emergency'].includes(target);
   const sample = draft ?? componentDesign(target, js, settings);
 
   return <section id="component-studio" className="card stack-s">
@@ -246,7 +250,7 @@ export function ComponentStudio() {
         <button className="btn small" onClick={importImage}>{t('Nhập ảnh')}</button>
         <label className="toggle-row"><input type="checkbox" checked={!!draft.lockRatio} onChange={(event: any) => change({ lockRatio: event.target.checked })} /> {t('Khóa tỷ lệ')}</label>
         </div>
-      <details className="design-advanced">
+      <details className="design-advanced" key={target} open={target.startsWith('card:') || undefined}>
         <summary>{t('Nâng cao')}</summary>
         <div className="stack-s">
       {!!Object.keys(art.assets).length && <Field label={t('Artwork')}><select value="" onChange={(event: any) => void pickAsset(event.target.value)}>

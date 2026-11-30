@@ -1,4 +1,4 @@
-import { FeatureDesignTitle } from '../../ui/design';
+import { FeatureDesignTitle, DesignCards } from '../../ui/design';
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
 import { LuCopy, LuVolume2, LuMaximize2, LuX, LuPlus, LuTrash2, LuRefreshCw } from 'react-icons/lu';
@@ -57,7 +57,7 @@ export function LanguagePage() {
         <button className={group === 'all' ? 'on' : ''} onClick={() => setGroup('all')}>{t('Tất cả')}</button>
         {groups.map((g) => <button key={g} className={group === g ? 'on' : ''} onClick={() => setGroup(g)}>{t(g)}</button>)}
       </div>
-      <div className="stack-s">
+      <DesignCards className="stack-s" target="card:phrase" label={t('Thẻ câu nói')}>
         {phrases.filter((p) => group === 'all' || p.group === group).map((p) => (
           <div key={p.zh} className="phrase phrase-v13 glass-card" data-testid="phrase">
             <p className="phrase-zh" lang="zh-CN">{p.zh}</p>
@@ -70,7 +70,7 @@ export function LanguagePage() {
             </div>
           </div>
         ))}
-      </div>
+      </DesignCards>
       {big && <BigText {...big} onClose={() => setBig(null)} />}
     </div>
   );
@@ -91,7 +91,7 @@ export function TransportPage() {
     <div className="page">
       <PageHeader title={<FeatureDesignTitle target="library:transport" label={t('Di chuyển thông minh')} />} back={`/j/${j.id}`} />
       <h3 className="section-title">{t('Thẻ taxi / DiDi (tiếng Trung)')}</h3>
-      <div className="stack-s">
+      <DesignCards className="stack-s" target="card:transport" label={t('Thẻ di chuyển')}>
         {cardPlaces.map((p: Place) => (
           <div key={p.id} className="glass-card list-row">
             <span className="grow"><b><Tx s="places" r={p} f="name" /></b><span className="zh xsmall block" lang="zh-CN">{p.addressZh}</span></span>
@@ -99,9 +99,9 @@ export function TransportPage() {
             <button className="icon-btn" aria-label={t('Sao chép địa chỉ')} onClick={async () => toast((await copyText(p.addressZh!)) ? t('Đã sao chép') : t('Không sao chép được'))}><LuCopy size={16} /></button>
           </div>
         ))}
-      </div>
+      </DesignCards>
       <h3 className="section-title">{t('Các chặng di chuyển trong lịch trình')}</h3>
-      <div className="stack-s">
+      <DesignCards className="stack-s" target="card:transport" label={t('Thẻ di chuyển')}>
         {transport.map((a) => (
           <div key={a.id} className="glass-card">
             <b>{a.start ? `${a.approxTime ? '~' : ''}${a.start} · ` : ''}<Tx s="activities" r={a} f="title" /></b>
@@ -110,7 +110,7 @@ export function TransportPage() {
             {a.descriptionVi && <p className="small muted"><Tx s="activities" r={a} f="descriptionVi" /></p>}
           </div>
         ))}
-      </div>
+      </DesignCards>
       <div className="glass-card small">
         <h4>{t('Ghi chú chung')}</h4>
         <ul>
@@ -195,7 +195,7 @@ export function ChecklistPage() {
   return (
     <div className="page">
       <PageHeader title={<FeatureDesignTitle target="library:checklist" label={t('Checklist')} />} sub={t('{0}/{1} đã xong', done, items.length)} back={`/j/${j.id}`} />
-      {groups.map((g) => {
+      <DesignCards className="stack" target="card:checklist" label={t('Nhóm checklist')}>{groups.map((g) => {
         const list = items.filter((i) => i.group === g);
         if (!list.length) return null;
         return (
@@ -209,7 +209,7 @@ export function ChecklistPage() {
             ))}
           </section>
         );
-      })}
+      })}</DesignCards>
       <div className="glass-card stack">
         <Field label={t('Mục mới')}><input value={text} onChange={(e: any) => setText(e.target.value)} /></Field>
         <Field label={t('Nhóm')}><input list="ck-groups" value={group} onChange={(e: any) => setGroup(e.target.value)} /><datalist id="ck-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist></Field>
@@ -258,7 +258,7 @@ export function EmergencyPage() {
         </div>
       )}
       <h3 className="section-title">{t('Câu nói khẩn cấp')}</h3>
-      <div className="stack-s">
+      <DesignCards className="stack-s" target="card:phrase" label={t('Thẻ câu nói')}>
         {PHRASES.filter((p) => p.group === 'Khẩn cấp').map((p) => (
           <button key={p.zh} className="phrase phrase-v13 glass-card text-left" onClick={() => setBig({ zh: p.zh, py: p.py, vi: meaningOf(p, getLang()) })}>
             <span className="phrase-zh block" lang="zh-CN">{p.zh}</span>
@@ -266,7 +266,7 @@ export function EmergencyPage() {
             {meaningOf(p, getLang()) && <span className="phrase-meaning block">{meaningOf(p, getLang())}</span>}
           </button>
         ))}
-      </div>
+      </DesignCards>
       {big && <BigText {...big} onClose={() => setBig(null)} />}
     </div>
   );

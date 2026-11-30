@@ -68,3 +68,26 @@ export function FeatureDesignTitle({ target, label }: { target: string; label: s
     <DesignPencil target={target} label={label} />
   </span>;
 }
+
+/**
+ * A list of content cards that share one design target (e.g. every pose card).
+ * One pencil per list in Edit Mode; the design re-tints the cards through the
+ * theme's own --card / --card-border tokens, so unset fields keep the theme look.
+ */
+export function DesignCards({ target, label, className = '', as = 'div', testId, children }: {
+  target: string; label: string; className?: string; as?: 'div' | 'section'; testId?: string; children: ReactNode;
+}) {
+  const d = useComponentDesign(target);
+  const style: Record<string, string | number | undefined> = { gap: d.gap };
+  if (d.background) style['--card'] = d.background;
+  const alpha = d.opacity !== undefined ? Math.max(0, Math.min(1, d.opacity)) : d.background ? 0.62 : undefined;
+  if (alpha !== undefined) style['--dc-alpha'] = Math.round(alpha * 100) + '%';
+  if (d.border) style['--card-border'] = d.border;
+  if (d.radius !== undefined) style['--dc-radius'] = d.radius + 'px';
+  const Tag = as;
+  return <Tag className={`design-cards design-anchor ${className}`} style={style as any} data-design-target={target} data-testid={testId}
+    data-dc-radius={d.radius !== undefined ? '' : undefined} data-dc-alpha={alpha !== undefined ? '' : undefined} data-dc-glow={d.glow ? '' : undefined}>
+    <DesignPencil target={target} label={label} />
+    {children}
+  </Tag>;
+}
