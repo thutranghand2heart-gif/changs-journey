@@ -117,13 +117,13 @@ try {
     $manifestPath = Join-Path $repo 'privacy-fingerprints.json'
     $env:PRIVACY_GUARD_KEY = $null
     $env:PRIVACY_GUARD_KEY_VERIFIER = $null
-    if (Test-Path -LiteralPath $keyPath) {
+    if (Confirm-Step 'Bạn còn khóa Privacy Guard gốc? Chọn Yes để nhập ở ô ẩn. Chọn No nếu khóa gốc đã mất.') {
+        $env:PRIVACY_GUARD_KEY = Request-OriginalKey
+    } elseif (Test-Path -LiteralPath $keyPath) {
         $saved = Get-Content -LiteralPath $keyPath -Raw | ConvertTo-SecureString
         $env:PRIVACY_GUARD_KEY = [Net.NetworkCredential]::new('', $saved).Password
         $saved.Dispose()
         $persistKey = $true
-    } elseif (Confirm-Step 'Bạn còn khóa Privacy Guard gốc? Chọn Yes để nhập ở ô ẩn. Chọn No nếu khóa gốc đã mất.') {
-        $env:PRIVACY_GUARD_KEY = Request-OriginalKey
     }
 
     $verifier = $null
