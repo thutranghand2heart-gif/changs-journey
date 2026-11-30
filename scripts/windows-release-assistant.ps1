@@ -181,7 +181,8 @@ try {
     Run 'npm.cmd' @('run', 'e2e:release') 'Kiểm thử trình duyệt'
     Run 'npm.cmd' @('run', 'e2e:upgrades') 'Kiểm thử nâng cấp và quay lui'
 
-    if (!(Confirm-Step 'Privacy Guard FULL và kiểm thử cục bộ đã đạt. Cho phép thiết lập hai GitHub Repository secrets và push nhánh thử nghiệm để chạy CI? GitHub Pages chỉ được cập nhật sau khi bạn xác nhận backup.')) { return }
+    $secretAction = if ($persistKey) { 'lưu khóa mới và verifier' } else { 'lưu verifier, giữ nguyên khóa gốc đã có trên GitHub' }
+    if (!(Confirm-Step "Privacy Guard FULL và kiểm thử cục bộ đã đạt. Cho phép ${secretAction} và push nhánh thử nghiệm để chạy CI? GitHub Pages chỉ được cập nhật sau khi bạn xác nhận backup.")) { return }
     if (!(Get-Command gh -ErrorAction SilentlyContinue)) {
         if (!(Get-Command winget -ErrorAction SilentlyContinue) -or !(Confirm-Step 'Cần GitHub CLI để cấp quyền qua trình duyệt. Cài bằng Windows Package Manager?')) { throw 'Cài GitHub CLI rồi mở lại công cụ.' }
         Run 'winget' @('install', '--id', 'GitHub.cli', '--exact', '--accept-package-agreements', '--accept-source-agreements') 'Cài GitHub CLI'
@@ -204,8 +205,10 @@ try {
     if (Git-Value @('status', '--porcelain')) { throw 'Có thay đổi ngoài manifest. Đã dừng trước khi push.' }
     $OutputEncoding = [Text.UTF8Encoding]::new($false)
     Remove-Item Env:GH_DEBUG -ErrorAction SilentlyContinue
-    ([Net.NetworkCredential]::new('', $releaseKey).Password) | & gh secret set PRIVACY_GUARD_KEY --repo $repoSlug
-    if ($LASTEXITCODE -ne 0) { throw 'GitHub từ chối lưu khóa. Kiểm tra quyền quản trị repository rồi mở lại công cụ.' }
+    if ($persistKey) {
+        ([Net.NetworkCredential]::new('', $releaseKey).Password) | & gh secret set PRIVACY_GUARD_KEY --repo $repoSlug
+        if ($LASTEXITCODE -ne 0) { throw 'GitHub từ chối lưu khóa. Kiểm tra quyền quản trị repository rồi mở lại công cụ.' }
+    }
     $verifier | & gh secret set PRIVACY_GUARD_KEY_VERIFIER --repo $repoSlug
     if ($LASTEXITCODE -ne 0) { throw 'GitHub từ chối lưu verifier. Mở lại công cụ với cùng tệp và khóa.' }
 
