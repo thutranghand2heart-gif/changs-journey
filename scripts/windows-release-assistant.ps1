@@ -76,8 +76,8 @@ try {
     if (Git-Value @('status', '--porcelain')) { throw 'Repository có thay đổi chưa lưu. Công cụ đã dừng để giữ nguyên các thay đổi này.' }
 
     $picker = New-Object Windows.Forms.OpenFileDialog
-    $picker.Title = 'Chọn danh sách nguồn chuẩn riêng tư (JSON)'
-    $picker.Filter = 'Danh sách JSON (*.json)|*.json'
+    $picker.Title = 'Chọn tệp hành trình riêng tư hoặc danh sách nguồn'
+    $picker.Filter = 'Tệp hành trình hoặc danh sách JSON (*.json;*.changjourney)|*.json;*.changjourney'
     $picker.CheckFileExists = $true
     if ($picker.ShowDialog() -ne 'OK') {
         Show-Result 'Cần tệp JSON UTF-8 chứa một mảng đầy đủ các chuỗi nguồn cần bảo vệ, trên máy riêng và bên ngoài repository.'
@@ -105,6 +105,8 @@ try {
     if ($extraPaths | Where-Object { $_ -ne 'privacy-fingerprints.json' }) {
         throw 'Nhánh cục bộ có commit khác bản đóng gói. Công cụ dừng để bảo toàn chúng.'
     }
+    $sourceKind = & node scripts/prepare-fingerprint-source.mjs $source --kind
+    if ($LASTEXITCODE -ne 0) { throw 'Chọn tệp hành trình gốc (.changjourney.json) đã dùng để nhập, hoặc danh sách JSON riêng tư. Công cụ chưa đọc được tệp đã chọn.' }
     Run 'npm.cmd' @('install', '--no-audit', '--no-fund') 'Cài dependencies'
     Run 'npm.cmd' @('run', 'typecheck') 'Kiểm tra TypeScript'
     Run 'npm.cmd' @('test') 'Chạy unit test'
@@ -130,6 +132,24 @@ try {
         if ($LASTEXITCODE -ne 0) { $verifier = $null }
     }
     if (!$verifier) {
+        if ($sourceKind -eq 'journey') {
+            if ($env:PRIVACY_GUARD_KEY -and !$persistKey) {
+                Show-Result 'Khóa gốc và tệp này chưa tái tạo đủ fingerprint cũ. Hãy thử lại với khóa đúng và bản hành trình gốc đầy đủ.'
+                return
+            }
+            if (!(Confirm-Step 'Tạo danh sách ứng viên riêng tư từ tệp hành trình để bạn rà soát? Bước này chưa xoay khóa và chưa thay đổi Privacy Guard.')) { return }
+            $save = New-Object Windows.Forms.SaveFileDialog
+            $save.Title = 'Lưu danh sách ứng viên ngoài thư mục dự án'
+            $save.Filter = 'Danh sách JSON (*.json)|*.json'
+            $save.FileName = 'fingerprint-strings.json'
+            $save.InitialDirectory = Split-Path -Parent $source
+            if ($save.ShowDialog() -eq 'OK') {
+                Run 'node' @('scripts/prepare-fingerprint-source.mjs', $source, $save.FileName) 'Tạo danh sách ứng viên riêng tư'
+                Show-Result 'Đã lưu danh sách ứng viên. Mở tệp này trên máy riêng để đối chiếu toàn bộ nguồn, bổ sung các chuỗi cần bảo vệ còn thiếu hoặc bỏ mục chung. Chỉ mở lại công cụ và chọn danh sách sau khi đã rà soát.'
+            }
+            $save.Dispose()
+            return
+        }
         if (!($persistKey -or !$env:PRIVACY_GUARD_KEY)) {
             throw 'Khóa hoặc tệp đã chọn chưa khớp toàn bộ fingerprint gốc. Kiểm tra lại khóa và danh sách trên máy riêng.'
         }

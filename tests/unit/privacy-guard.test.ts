@@ -9,11 +9,13 @@ import test from 'node:test';
 test('release guard requires a verified key and rejects matching private text', () => {
   const cwd = mkdtempSync(join(tmpdir(), 'changs-guard-test-'));
   const check = resolve('scripts/check-repo.mjs');
+  const prepareSource = resolve('scripts/prepare-fingerprint-source.mjs');
   const rotate = resolve('scripts/rotate-privacy-fingerprints.mjs');
   const verify = resolve('scripts/verify-privacy-key.mjs');
   const key = 'synthetic guard test key';
   const marker = 'fixture content held outside the repository';
   const source = join(cwd, '..', `${cwd.split(/[\\/]/).at(-1)}-source.json`);
+  const candidate = source + ".candidate.json";
   const run = (script: string, args: string[], suppliedKey = '', verifier = '') =>
     spawnSync(process.execPath, [script, ...args], {
       cwd, encoding: 'utf8',
@@ -36,6 +38,17 @@ test('release guard requires a verified key and rejects matching private text', 
     assert.match(run(check, strict, key, verifier).stdout, /FULL/);
     writeFileSync(join(cwd, 'unsafe.txt'), marker);
     assert.match(run(check, strict, key, verifier).stderr, /contains private itinerary text/);
+    writeFileSync(source, JSON.stringify({
+      format: 'chang-journey-import', version: 1, journey: { notes: `Start ${marker} end` },
+      days: [], activities: [], places: [],
+    }));
+    assert.equal(run(verify, [source], key).stdout.trim(), verifier);
+    assert.equal(run(verify, [source], 'wrong key').status, 1);
+    assert.equal(run(prepareSource, [source, join(cwd, 'must-not-write.json')]).status, 1);
+    const prepared = run(prepareSource, [source, candidate]);
+    assert.equal(prepared.status, 0, prepared.stderr);
+    assert.ok(!prepared.stdout.includes(marker));
+    assert.equal(run(prepareSource, [source, candidate]).status, 1);
     const newKey = 'a'.repeat(64);
     writeFileSync(source, JSON.stringify(['wrong length']));
     assert.equal(run(rotate, [source], newKey).status, 1);
@@ -54,5 +67,6 @@ test('release guard requires a verified key and rejects matching private text', 
   } finally {
     rmSync(cwd, { recursive: true, force: true });
     rmSync(source, { force: true });
+    rmSync(candidate, { force: true });
   }
 });
