@@ -1163,3 +1163,46 @@ body.no-scroll #root { overflow: hidden; }
 .tree-source-pick img { width: 100%; height: 92px; object-fit: contain; }
 .tree-source-ph { font-size: 40px; line-height: 92px; }
 .journey-backdrop .tree-stage .tree-art.tree-official img, .tree-stage-fit.tree-home .tree-art.tree-official img { object-position: 50% 0; }
+
+/* ═══════════════════════════ V1.4.4 — final polish (iPhone video 03/12) ═══════════════════════════ */
+/* Hero: size follows the title length and language (see titleScale) */
+.hero-title { font-size: calc(clamp(2.1rem, 9vw, 3.4rem) * var(--title-scale, 1)) !important; }
+.hero-tree .hero-title { font-size: calc(clamp(30px, 8.6vw, 46px) * var(--title-scale, 1) * 1.12) !important; }
+.hero-dates { margin-top: 2px; }
+/* Quick shortcuts: one family — equal height, equal sticker size, label never under the sticker */
+.quick-row { align-items: stretch; }
+.quick { min-height: 112px; display: grid !important; grid-template-rows: 58px auto; place-items: center; gap: 6px; padding: 10px 6px !important; }
+.quick > span { font-size: .82rem; line-height: 1.2; text-align: center; }
+.transport-row .feature-tile { min-height: 64px; align-items: center; }
+.tile-text { display: grid; gap: 1px; text-align: left; }
+.tile-sub { font-size: .74rem; color: var(--muted); letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+/* Góc nhỏ của Chang: approved artwork or a gold medallion of one size */
+.corner-art { width: 34px; height: 34px; object-fit: contain; flex: none; }
+.corner-medallion { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 50%; color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); }
+/* Magical Flight: decoration layer under the content scroller; stop button always reachable above the tab bar */
+.flight-layer { z-index: 0 !important; }
+.flight-stop { position: fixed !important; left: auto !important; right: 14px; transform: none !important; z-index: 2605; pointer-events: auto;
+  bottom: calc(max(var(--safe-b), 8px) + 92px) !important; min-height: 40px; box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+/* Advent: state is shown by a symbol as well as colour (lock · gift · check) */
+.door-state { position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 50%; line-height: 0; }
+.door-state:empty { display: none; }
+.door-state-future { color: #e8d6a8; background: rgba(0, 0, 0, .28); }
+.door-state-ready { color: #fff4d6; background: rgba(139, 30, 45, .85); box-shadow: 0 0 0 1px #d5b477; }
+.door-state-opened { color: #103b31; background: #d5b477; }
+.advent-legend .lg { display: inline-grid !important; place-items: center; width: 14px !important; height: 14px !important; vertical-align: -2px; }
+.advent-legend .lg.future { color: #e8d6a8; }
+.advent-legend .lg.ready { color: #fff4d6; }
+.advent-legend .lg.opened { color: #103b31; }
+.door-num, .door-in-num { font-size: clamp(1rem, 4.6vw, 1.3rem); font-variant-numeric: lining-nums tabular-nums; }
+/* Opening: drawn above everything (incl. the tab bar), book opens smoothly; the cover keeps its own aspect ratio */
+.opening { z-index: 3000 !important; padding: calc(var(--sys-t) + 12px) 16px calc(var(--safe-b) + 16px); }
+.opening-book { animation: book-in 1100ms cubic-bezier(.2,.8,.2,1) both !important; display: flex; align-items: center; justify-content: center; }
+.opening-book img { max-height: 100%; max-width: 100%; object-fit: contain; }
+@keyframes book-in { from { transform: scale(.9) translateY(4%); opacity: 0; } }
+.opening.still .opening-book, .opening.still .opening-title, .opening.still .opening-sub { animation: none !important; }
+/* Fixed tree backdrop: adaptive scrim keeps text legible on the left/top, the tree stays luminous on the right */
+.journey-backdrop:has(.tree-stage)::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--bg-deep, #061814) 62%, transparent) 0%, color-mix(in srgb, var(--bg-deep, #061814) 22%, transparent) 55%, transparent 80%); }
+.feature-grid .feature-tile { height: auto !important; min-height: 54px; align-items: center; }
+.feature-grid .feature-tile > span { line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }

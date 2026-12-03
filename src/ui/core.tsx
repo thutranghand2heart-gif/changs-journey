@@ -18,7 +18,10 @@ export function useRoute(): string[] {
   }, []);
   return h.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent);
 }
+/** Set by go() so the router can tell an in-app forward move from a history/back gesture (scroll restoration). */
+export const forwardNav = { current: false };
 export const go = (path: string) => {
+  forwardNav.current = true;
   location.hash = path.startsWith('#') ? path : '#' + path;
 };
 export function queryParam(k: string): string | null {

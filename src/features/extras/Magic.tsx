@@ -1,3 +1,4 @@
+import { LuCheck, LuGift, LuLock } from 'react-icons/lu';
 import { FeatureDesignTitle } from '../../ui/design';
 import { cityName } from '../../lib/cityNames';
 import { useEffect, useState } from 'react';
@@ -72,12 +73,13 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
                 onClick={() => open(n)}
                 aria-label={st === 'future' ? t('Ngày {0} — mở vào {0}/12', n) : st === 'ready' ? t('Ngày {0} — có thể mở', n) : t('Ngày {0} — đã mở', n)}
               >
-                <span className="door-inside" aria-hidden="true"><span className="door-star">✦</span><span className="door-in-num">{n}</span></span>
+                <span className="door-inside" aria-hidden="true"><span className="door-star">✦</span><span className="door-in-num">{n}</span><span className="door-state door-state-opened"><LuCheck size={11} /></span></span>
                 <span className="door-panel" aria-hidden="true">
                   <span className="door-num">{n}</span>
                   <span className="door-knob" />
                   {st === 'future' && <span className="door-date">{n}/12</span>}
                   {st === 'ready' && <span className="door-ribbon" />}
+                  <span className={`door-state door-state-${st}`}>{st === 'future' ? <LuLock size={10} /> : st === 'ready' ? <LuGift size={11} /> : null}</span>
                 </span>
                 {opening === n && (
                   <span className="door-burst" aria-hidden="true">
@@ -89,9 +91,9 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
           })}
         </div>
         <div className="advent-legend xsmall">
-          <span><i className="lg future" />{t('Chưa đến ngày')}</span>
-          <span><i className="lg ready" />{t('Có thể mở')}</span>
-          <span><i className="lg opened" />{t('Đã mở')}</span>
+          <span><i className="lg future"><LuLock size={9} /></i>{t('Chưa đến ngày')}</span>
+          <span><i className="lg ready"><LuGift size={9} /></i>{t('Có thể mở')}</span>
+          <span><i className="lg opened"><LuCheck size={9} /></i>{t('Đã mở')}</span>
         </div>
         {door && <p className="advent-msg display" data-testid="advent-msg"><span className="advent-msg-date">{door}/12</span> {j.adventMessages?.[door - 1] ? <Tx s="journeys" r={j} f={`adventMessages.${door - 1}`} /> : t(DEFAULT_ADVENT[door - 1])}</p>}
       </section>

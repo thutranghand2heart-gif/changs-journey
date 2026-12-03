@@ -2,7 +2,7 @@ name: Build & deploy to GitHub Pages
 
 on:
   push:
-    branches: [main, develop/v1.4.0, fix/v1.4.1, fix/v1.4.2, fix/v1.4.3]
+    branches: [main, develop/v1.4.0, fix/v1.4.1, fix/v1.4.2, fix/v1.4.3, fix/v1.4.4]
   workflow_dispatch:
     inputs:
       backup_confirmed:

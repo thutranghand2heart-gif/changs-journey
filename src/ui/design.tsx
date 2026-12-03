@@ -47,15 +47,15 @@ export function DesignPencil({ target, label }: { target: string; label: string 
     onClick={() => go(`/j/${journey.id}/appearance?component=${encodeURIComponent(target)}`)}><LuPenLine size={14} /></button>;
 }
 
-export function DesignButton({ design, className, fallback, label, onClick, essential = false, active, children, target }: {
+export function DesignButton({ design, className, fallback, label, onClick, essential = false, active, children, target, sub }: {
   design: ComponentDesign; className: string; fallback: ReactNode; label: string; onClick: () => void;
-  target?: string; essential?: boolean; active?: boolean; children?: ReactNode;
+  target?: string; essential?: boolean; active?: boolean; children?: ReactNode; sub?: string;
 }) {
   const editing = useContext(DesignEditMode);
   if (design.hidden && !essential && !editing) return null;
   const content = <button className={className} style={designStyle(design)} aria-current={active ? 'page' : undefined} onClick={onClick}>
     <DesignVisual design={design} fallback={fallback} />
-    <span className={className === "feat" ? "feat-l" : undefined}>{design.label || label}</span>
+    <span className={className === "feat" ? "feat-l" : sub ? 'tile-text' : undefined}>{design.label || label}{sub && <small className="tile-sub">{sub}</small>}</span>
     {children}
   </button>;
   return editing && target ? <div className="design-edit-target" style={{ order: design.order }}>

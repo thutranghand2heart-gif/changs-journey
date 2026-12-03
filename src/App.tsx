@@ -9,7 +9,7 @@ import { TranslatePage } from './features/global/Translate';
 import { ArtworkPage } from './features/global/Artwork';
 import { StorybookPage } from './features/memories/Storybook';
 import { FramesPage } from './features/memories/Frames';
-import { go, ToastHost, useLive, useRoute } from './ui/core';
+import { forwardNav, go, ToastHost, useLive, useRoute } from './ui/core';
 import * as db from './db/idb';
 import { setLang, t } from './lib/i18n';
 import { prefersReducedMotion } from './lib/util';
@@ -86,13 +86,35 @@ export function App() {
   );
 }
 
+const scrollMemory = new Map<string, number>();
+let previousKey = '';
+const routeKey = (hash: string) => hash.replace(/^#\/?/, '').split('?')[0].split('/').filter(Boolean).map(decodeURIComponent).join('/');
+// Registered before any component listens: the old page is still on screen, so its position is exact.
+addEventListener('hashchange', event => {
+  const root = document.getElementById('root');
+  if (root) scrollMemory.set(routeKey(new URL(event.oldURL).hash), root.scrollTop);
+});
+
 function Router() {
   const r = useRoute();
+  const key = r.join('/');
   useEffect(() => {
-    // the app scrolls inside #root (below the safe area), not the window
-    document.getElementById('root')?.scrollTo(0, 0);
+    // The app scrolls inside #root (below the safe area), not the window. Going back (browser/edge swipe or a back
+    // arrow that returns to a page seen before) restores where the reader was; any new page starts at the top.
+    const root = document.getElementById('root');
+    // "back" = the history gesture/back button (go() marks forward moves) or moving up to a parent page
+    const back = !forwardNav.current || (previousKey.startsWith(key + '/') && key.length > 0);
+    forwardNav.current = false;
+    previousKey = key;
+    const saved = back ? scrollMemory.get(key) : undefined;
+    root?.scrollTo(0, saved ?? 0);
+    // the page may still be laying out: retry once it has, unless the reader has already scrolled
+    const placed = root?.scrollTop ?? 0;
+    let frame = 0;
+    if (saved) frame = requestAnimationFrame(() => requestAnimationFrame(() => { if (root && root.scrollTop === placed) root.scrollTo(0, saved); }));
     window.scrollTo(0, 0);
-  }, [r.join('/')]);
+    return () => cancelAnimationFrame(frame);
+  }, [key]);
   const [a, b, c, d, e] = r;
   switch (a) {
     case undefined:

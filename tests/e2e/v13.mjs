@@ -107,12 +107,18 @@ await step('C3 Chang’s Magical Flight: the personal sticker flies the whole vi
   let dust = 0;
   for (let i = 0; i < 46; i++) {
     if (!dust) dust = await page.evaluate(() => { const r = document.querySelector('.flight-sleigh').getBoundingClientRect(); if (r.right < 0 || r.left > innerWidth) return 0; const c = document.querySelector('.flight-dust'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 16) if (d[i] > 20) n++; return n; });
-    samples.push(await page.evaluate(() => { const r = document.querySelector('.flight-sleigh').getBoundingClientRect(); const m = document.querySelector('.flight-sleigh').style.transform; return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, flip: /scaleX\(-1\)/.test(m) }; }));
+    samples.push(await page.evaluate(() => { const r = document.querySelector('.flight-sleigh').getBoundingClientRect(); const m = document.querySelector('.flight-sleigh').style.transform; return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, top: r.top, bottom: r.bottom, w: r.width, flip: /scaleX\(-1\)/.test(m) }; }));
     await page.waitForTimeout(500);
   }
   const xs = samples.map((s) => s.cx), ys = samples.map((s) => s.cy), ws = samples.map((s) => s.w);
-  assert(Math.min(...xs) < 0 && Math.max(...xs) > 390, `x range ${Math.min(...xs)}..${Math.max(...xs)} — not across the viewport`);
-  assert(Math.max(...ys) - Math.min(...ys) > 844 * 0.35, 'altitude barely changes');
+  // V1.4.4 safe flight zone: across the screen but inside it, below the header band and above the tab bar
+  assert(Math.min(...xs) >= 0 && Math.max(...xs) <= 390 && Math.max(...xs) - Math.min(...xs) > 390 * 0.6, `x range ${Math.min(...xs)}..${Math.max(...xs)}`);
+  assert(Math.max(...ys) - Math.min(...ys) > 844 * 0.25, 'altitude barely changes');
+  assert(Math.min(...samples.map(s => s.top)) >= 64 - 1, 'flies into the status bar / header band');
+  assert(Math.max(...samples.map(s => s.bottom)) <= 844 - 108 + 1, 'flies over the tab bar');
+  const layers = await page.evaluate(() => ({ flight: getComputedStyle(document.querySelector('.flight-layer')).zIndex, root: getComputedStyle(document.getElementById('root')).zIndex, stop: document.querySelector('[data-testid="flight-stop"]').getBoundingClientRect().bottom, nav: document.querySelector('.tabbar').getBoundingClientRect().top }));
+  assert(Number(layers.flight) < Number(layers.root), 'the sleigh must glide behind the content, never over it');
+  assert(layers.stop <= layers.nav, '"Dừng bay" sits above the tab bar');
   assert(Math.max(...ws) / Math.min(...ws) > 1.4, 'no near/far scaling');
   assert(samples.some((s) => s.flip) && samples.some((s) => !s.flip), 'never turns around');
   await page.getByTestId('flight-stop').click();

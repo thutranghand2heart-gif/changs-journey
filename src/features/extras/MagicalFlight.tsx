@@ -74,9 +74,13 @@ export function MagicalFlight({ blobId, mode, design, economy = false, onEnd }: 
     stamp.fillRect(0, 0, 24, 24);
 
     let dpr = Math.min(economy ? 1 : 2, devicePixelRatio || 1);
-    let W = 0, H = 0, width = 0, height = 0;
+    let W = 0, H = 0, width = 0, height = 0, top = 0, bottom = 0;
+    // V1.4.4 safe flight zone: below the status bar and page header, above the tab bar and home indicator.
+    const inset = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
     const fit = () => {
       W = innerWidth; H = innerHeight;
+      top = inset('--sys-t') + 64;
+      bottom = H - Math.max(inset('--safe-b'), 8) - 100;
       c.width = W * dpr; c.height = H * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       width = Math.min(300, Math.max(170, W * .5)) * (design?.size ?? 1);
@@ -111,8 +115,15 @@ export function MagicalFlight({ blobId, mode, design, economy = false, onEnd }: 
       const step = Math.min(3, paintDelta / (1000 / 60));
       lastPaint = now;
       const p = flightAt(progress % 1, mode !== 'once');
-      const y = (.42 + (p[1] - .42) * amount) * H, x = p[0] * W;
       const scale = .5 + p[2] * .6;
+      const halfW = width * scale / 2, halfH = height * scale / 2;
+      // vertical: the path's 0..1 band is mapped into the safe zone, so the sleigh never reaches the Dynamic Island,
+      // the page title bar or the tab bar
+      const yRel = Math.min(1, Math.max(0, .42 + (p[1] - .42) * amount));
+      const y = Math.min(bottom - halfH, Math.max(top + halfH, top + halfH + yRel * Math.max(0, bottom - top - 2 * halfH)));
+      // horizontal: enter/leave from the side only at the very start/end of a single pass; otherwise stay on screen
+      const edge = mode === 'once' && (progress < .035 || progress > .965);
+      const x = edge ? p[0] * W : Math.min(W - halfW * .6, Math.max(halfW * .6, p[0] * W));
       const vx = (p[0] - prev[0]) * W, vy = (p[1] - prev[1]) * H;
       if (Math.abs(vx) > .4) face = vx >= 0 ? 1 : -1;
       const tilt = Math.max(-16, Math.min(16, Math.atan2(vy, Math.abs(vx) + .001) * 180 / Math.PI));
@@ -164,14 +175,15 @@ export function MagicalFlight({ blobId, mode, design, economy = false, onEnd }: 
   }, [url, mode, aspect, design?.speed, design?.range, design?.size, economy]);
 
   if (!url) return null;
-  return createPortal(
-    <div className="flight-layer" data-testid="magical-flight" data-mode={mode}>
-      <canvas ref={cv} className="flight-dust" aria-hidden="true" />
+  // The flight is a decoration layer: it lives between the backdrop and the content scroller (#root), so it glides
+  // behind cards, titles, Advent days, buttons and documents instead of covering them. Only "Dừng bay" sits on top.
+  return <>
+    {createPortal(<div className="flight-layer" data-testid="magical-flight" data-mode={mode} aria-hidden="true">
+      <canvas ref={cv} className="flight-dust" />
       <div ref={el} className="flight-sleigh">
         <img src={url} alt="" draggable={false} onLoad={(e: any) => e.target.naturalWidth && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />
       </div>
-      <button className="btn flight-stop" data-testid="flight-stop" onClick={onEnd} style={{ pointerEvents: 'auto' }}>{t('Dừng bay')}</button>
-    </div>,
-    document.body,
-  );
+    </div>, document.body)}
+    {createPortal(<button className="btn flight-stop" data-testid="flight-stop" onClick={onEnd}>{t('Dừng bay')}</button>, document.body)}
+  </>;
 }

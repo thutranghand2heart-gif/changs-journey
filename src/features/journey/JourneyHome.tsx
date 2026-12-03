@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useContext, useEffect, useState } from 'react';
 import {
   LuArrowLeft, LuSearch, LuPalette, LuMusic2, LuWallet, LuCopy, LuBookOpen, LuReceipt, LuUtensils, LuLanguages, LuListChecks,
@@ -96,7 +97,7 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
         <section className={`hero ${showTree && inHero ? 'hero-tree' : ''}`} style={showTree && inHero ? ({ '--tree-w': `${Math.round(52 * (s.treeArt?.scale ?? 1))}%` } as any) : undefined}>
           <div className="hero-text">
             <p className="hero-kicker">{j.subtitle ? <Tx s="journeys" r={j} f="subtitle" /> : j.destinations.join(' · ')}</p>
-            <h1 className="hero-title display"><BalancedTitle text={ct('journeys', j, 'title')} lang={getLang()} /></h1>
+            <h1 className="hero-title display" style={{ ['--title-scale' as any]: titleScale(ct('journeys', j, 'title') ?? '') }}><BalancedTitle text={ct('journeys', j, 'title')} lang={getLang()} /></h1>
             <p className="hero-dates"><LuCalendar size={14} /> {fmtRange(j.startDate, j.endDate)}</p>
           </div>
           {showTree && inHero && (
@@ -157,9 +158,10 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
 
         {!viewOnly && docs.some(doc => doc.privacy === 'normal' && ['flight', 'train'].includes(doc.category)) && (
           <div className="quick-row transport-row">
-            {docs.slice().sort((a, b) => a.createdAt.localeCompare(b.createdAt)).filter(doc => doc.privacy === 'normal' && ['flight', 'train'].includes(doc.category)).slice(0, 3).map(doc => (
+            {docs.slice().sort((a, b) => (a.flight?.depDate ?? a.train?.date ?? a.createdAt).localeCompare(b.flight?.depDate ?? b.train?.date ?? b.createdAt)).filter(doc => doc.privacy === 'normal' && ['flight', 'train'].includes(doc.category)).slice(0, 3).map(doc => (
               <HomeLink key={doc.id} id={'wallet:' + doc.category} path={`${base}/wallet?d=${encodeURIComponent(doc.id)}`}
-                label={doc.category === 'flight' ? flightLabel(doc, j.startDate, j.endDate) : [t('Tàu'), doc.train?.trainNumber].filter(Boolean).join(' · ')}
+                label={doc.category === 'flight' ? flightLabel(doc, j.startDate, j.endDate).name : t('Tàu')}
+                sub={doc.category === 'flight' ? flightLabel(doc, j.startDate, j.endDate).code : doc.train?.trainNumber}
                 icon={doc.category === 'flight' ? <ArtIcon id="flight" size={30} fallback={<LuPlane size={22} />} /> : <ArtIcon id="train" size={30} fallback={<LuTrainFront size={22} />} />} />
             ))}
           </div>
@@ -192,11 +194,11 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
         {!viewOnly && <><h2 className="section-title display">{t('Góc nhỏ của Chang')}</h2>
         <div className="feature-grid">
           {[
-            [LuHeart, t('Kỷ niệm'), 'memories'], [LuReceipt, t('Ngân sách'), 'budget'], [LuUtensils, t('Food Passport'), 'food'], [LuLanguages, t('Ngôn ngữ'), 'language'],
-            [LuListChecks, t('Checklist'), 'checklist'], [LuCar, t('Di chuyển'), 'transport'], [LuCloudSun, t('Thời tiết & trang phục'), 'weather'], [LuSparkles, isXmas ? t('Phép màu Giáng sinh') : t('Phép màu'), 'magic'],
-            [LuBookOpen, t('Storybook'), 'storybook'], [LuPenLine, t('Viết kỷ niệm'), 'memories/new'],
-          ].map(([Icon, label, path]: any) => (
-            <HomeLink key={path} id={`shortcut:${path}`} path={`${base}/${path}`} label={label} icon={<Icon size={22} />} />
+            [LuHeart, t('Kỷ niệm'), 'memories', 'icon-memory'], [LuReceipt, t('Ngân sách'), 'budget'], [LuUtensils, t('Food Passport'), 'food', 'icon-food'], [LuLanguages, t('Ngôn ngữ'), 'language', 'icon-globe'],
+            [LuListChecks, t('Checklist'), 'checklist'], [LuCar, t('Di chuyển'), 'transport', 'icon-train'], [LuCloudSun, t('Thời tiết & trang phục'), 'weather'], [LuSparkles, isXmas ? t('Phép màu Giáng sinh') : t('Phép màu'), 'magic', 'icon-advent'],
+            [LuBookOpen, t('Storybook'), 'storybook', 'charm-diary'], [LuPenLine, t('Viết kỷ niệm'), 'memories/new'],
+          ].map(([Icon, label, path, art]: any) => (
+            <HomeLink key={path} id={`shortcut:${path}`} path={`${base}/${path}`} label={label} icon={<CornerIcon art={art} Icon={Icon} />} />
           ))}
         </div></>}
 
@@ -210,8 +212,8 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
         </button></div>
       </div>
 
-      {opening && (
-        <div className="opening" role="dialog" aria-label={t('Mở đầu')}>
+      {opening && createPortal(
+        <div className={`opening ${motionOff ? 'still' : ''}`} role="dialog" aria-label={t('Mở đầu')}>
           <div className="opening-book">
             {isXmas ? <JourneyCover journey={j} /> : <div className="theme-deco static">{tk.deco}</div>}
           </div>
@@ -222,7 +224,7 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
             <button className="btn ghost small" onClick={() => (setOpening(false), go(`${base}/wallet`))}>{t('Giấy tờ ngay')}</button>
             <button className="btn ghost small" onClick={() => (setOpening(false), updateJourneySettings(j.id, { openingAnimation: false }), toast(t('Sẽ không hiện phần mở đầu nữa')))}>{t('Không hiện lại')}</button>
           </div>
-        </div>
+        </div>, document.body
       )}
     </div>
   );
@@ -241,13 +243,20 @@ function CountdownLine({ days, city }: { days: number; city: string }) {
   );
 }
 
+/** Hero title size follows the title's visual length (CJK glyphs count double), so a long Vietnamese title takes two
+ * balanced lines instead of three while a short Chinese one keeps the large display size (V1.4.4). */
+export function titleScale(title: string): number {
+  const width = [...title].reduce((sum, ch) => sum + (/[\u3000-\u9fff\uac00-\ud7af]/.test(ch) ? 2 : 1), 0);
+  return width <= 14 ? 1 : width <= 20 ? .9 : width <= 26 ? .8 : width <= 34 ? .72 : .64;
+}
+
 /** Outbound / return from the record itself (direction, else departure date vs. trip dates); never invented. */
-function flightLabel(doc: WalletDoc, start: string, end: string) {
+function flightLabel(doc: WalletDoc, start: string, end: string): { name: string; code?: string } {
   const f = doc.flight;
   const mid = start && end ? new Date((Date.parse(start) + Date.parse(end)) / 2).toISOString().slice(0, 10) : '';
   const direction = f?.direction && f.direction !== 'other' ? f.direction : f?.depDate && mid ? (f.depDate <= mid ? 'outbound' : 'return') : undefined;
   const name = direction === 'outbound' ? t('Chuyến bay đi') : direction === 'return' ? t('Chuyến bay về') : t('Chuyến bay');
-  return [name, f?.flightNumber?.replace(/\s+/g, ' ').trim()].filter(Boolean).join(' · ');
+  return { name, code: f?.flightNumber?.replace(/\s+/g, ' ').trim() || undefined };
 }
 
 /** Official sticker used as the default visual; an image the owner set in Design Studio still takes precedence. */
@@ -255,8 +264,16 @@ function OfficialSticker({ id }: { id: OfficialArtId }) {
   return <img className="official-sticker" src={officialUrl(id)} alt="" draggable={false} decoding="async" />;
 }
 
-function HomeLink({ id, path, label, icon, essential = false }: { id: string; path: string; label: string; icon: any; essential?: boolean }) {
+/** "Góc nhỏ của Chang": an approved artwork from the owner's collection when one fits, otherwise a gold medallion with a
+ * line icon of one size and stroke, so every tile reads as one family (V1.4.4). An image set in Design Studio still wins. */
+function CornerIcon({ art, Icon }: { art?: string; Icon: any }) {
+  const url = useArtUrl(art ?? '', 'disp');
+  if (art && url) return <img src={url} alt="" className="corner-art" draggable={false} decoding="async" />;
+  return <span className="corner-medallion" aria-hidden="true"><Icon size={19} strokeWidth={1.75} /></span>;
+}
+
+function HomeLink({ id, path, label, icon, essential = false, sub }: { id: string; path: string; label: string; icon: any; essential?: boolean; sub?: string }) {
   const design = useComponentDesign(id);
-  return <DesignButton target={id} design={design} className={essential ? 'quick glass-card' : 'feature-tile glass-card'} label={label}
+  return <DesignButton target={id} design={design} className={essential ? 'quick glass-card' : 'feature-tile glass-card'} label={label} sub={sub}
     fallback={icon} onClick={() => go(path)} essential={essential} />;
 }

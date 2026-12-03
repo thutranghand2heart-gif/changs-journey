@@ -158,12 +158,13 @@ try {
   // 5 · Edit Mode: focused toolbar replaces the tab bar, pencils never touch it, no layout jump
   await route(page, trip);
   await page.locator('.jhome').waitFor();
+  await page.evaluate(() => document.getElementById('root').scrollTo(0, 0));
   const before = await rect(page, '.hero-title');
   await page.getByTestId('design-toggle').click();
   await page.getByTestId('edit-toolbar').waitFor();
   assert.equal(await page.locator('.tabbar').count(), 0, 'tab bar hidden while editing');
   const after = await rect(page, '.hero-title');
-  assert.ok(Math.abs(after.top - before.top) <= 1, 'entering Edit Mode does not move the page');
+  assert.ok(Math.abs(after.top - before.top) <= 1, `entering Edit Mode does not move the page (${before.top} → ${after.top})`);
   await page.evaluate(() => document.getElementById('root').scrollTo(0, 500));
   const toolbar = await rect(page, '.edit-toolbar');
   const pencils = await page.locator('.design-pencil').evaluateAll(list => list.map(el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }));
@@ -190,6 +191,26 @@ try {
   if (await reminders.count()) assert.equal(await reminders.evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
   assert.ok((await page.getByTestId('countdown-line').textContent()).includes('Demo City'));
   ok('Reminder card without an empty rule; countdown keeps the destination on one line');
+  // 6b · V1.4.4: scroll position comes back when returning to a page; Advent states carry a symbol, not only colour
+  await route(page, trip);
+  await page.locator('.jhome').waitFor();
+  await page.waitForTimeout(300);
+  await page.evaluate(() => document.getElementById('root').scrollTo(0, 600));
+  await page.waitForTimeout(200);
+  // click without letting the test runner scroll the banner into view first (that would change the position)
+  await page.getByTestId('home-library').evaluate(el => el.click());
+  await page.waitForURL(/features/);
+  await page.goBack();
+  await page.locator('.jhome').waitFor();
+  await page.waitForTimeout(400);
+  const restored = await page.evaluate(() => document.getElementById('root').scrollTop);
+  // scroll anchoring may shift it slightly while images above finish loading; the reader stays at the same place
+  assert.ok(restored > 450 && restored < 800, `scroll restored after going back (${restored})`);
+  await route(page, trip + '/magic');
+  const doors = await page.locator('.advent-door').evaluateAll(list => list.map(el => ({ st: el.dataset.state, sym: !!el.querySelector(`.door-state-${el.dataset.state} svg`) })));
+  assert.ok(doors.every(d => d.sym), 'every Advent day shows a state symbol');
+  ok('Back navigation restores the reading position; Advent states are readable without colour');
+
   await ctx.close();
 
   // 7 · responsive sweep: no horizontal overflow, header fits, at every iPhone width
@@ -208,6 +229,30 @@ try {
     await c.close();
   }
   ok('No horizontal overflow and a fitting header at 320–440 px');
+
+  // 8 · four languages: no overflow, tab labels fully visible, no raw keys, date range localized
+  {
+    const { ctx: c, page: p } = await open(393);
+    await importDemo(p);
+    for (const lang of ['zh', 'en', 'ko', 'vi']) {
+      await route(p, '/settings');
+      await p.locator(`[data-lang="${lang}"]`).first().click();
+      for (const tab of ['', '/journey', '/wallet', '/magic', '/music', '/travel-doc', '/features']) {
+        await route(p, trip + tab);
+        await p.waitForTimeout(250);
+        const check = await p.evaluate(() => ({
+          wide: document.documentElement.scrollWidth - innerWidth,
+          clipped: [...document.querySelectorAll('.tabbar span')].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent),
+          raw: /\b(tab-|library:|card:)[a-z-]+\b/.test(document.getElementById('root').innerText),
+        }));
+        assert.ok(check.wide <= 1, `${lang} ${tab}: horizontal overflow`);
+        assert.deepEqual(check.clipped, [], `${lang} ${tab}: tab label cut`);
+        assert.equal(check.raw, false, `${lang} ${tab}: raw design id visible`);
+      }
+    }
+    await c.close();
+  }
+  ok('Four languages: no overflow, full tab labels, no raw identifiers on the main screens');
 
   assert.deepEqual(errors, []);
   console.log(`${steps}/${steps} steps passed; page errors: 0`);
