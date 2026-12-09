@@ -201,10 +201,10 @@ export function ChecklistPage() {
         return (
           <section key={g} className="glass-card">
             <h3>{g}</h3>
-            {list.map((i) => (
-              <div key={i.id} className="check-row">
+            {[...list.filter((i) => !i.done), ...list.filter((i) => i.done)].map((i, k, all) => (
+              <div key={i.id} className={`check-row ${i.done ? 'is-done' : ''} ${i.done && (k === 0 || !all[k - 1].done) ? 'first-done' : ''}`} data-testid="check-row">
                 <label className="toggle-row grow"><input type="checkbox" checked={i.done} onChange={() => db.put('checklist', { ...i, done: !i.done })} /> <span className={i.done ? 'done' : ''}><Tx s="checklist" r={i} f="text" /></span></label>
-                <button className="icon-btn" aria-label={t('Xóa mục')} onClick={() => db.del('checklist', i.id)}><LuTrash2 size={14} /></button>
+                <button className="icon-btn check-del" aria-label={t('Xóa mục')} onClick={() => db.del('checklist', i.id)}><LuTrash2 size={16} /></button>
               </div>
             ))}
           </section>

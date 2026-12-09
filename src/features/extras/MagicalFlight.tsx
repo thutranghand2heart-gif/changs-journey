@@ -76,7 +76,16 @@ export function MagicalFlight({ blobId, mode, design, economy = false, onEnd }: 
     let dpr = Math.min(economy ? 1 : 2, devicePixelRatio || 1);
     let W = 0, H = 0, width = 0, height = 0, top = 0, bottom = 0;
     // V1.4.4 safe flight zone: below the status bar and page header, above the tab bar and home indicator.
-    const inset = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+    // V1.4.5: a custom property holding env() is not resolved by getComputedStyle (it returns the raw "env(...)" text,
+    // so the old reading was always 0 on a real iPhone). Measure the resolved length with a probe element instead.
+    const inset = (name: string) => {
+      const probe = document.createElement('div');
+      probe.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;left:0;top:0;width:0;height:var(${name})`;
+      document.body.appendChild(probe);
+      const v = probe.getBoundingClientRect().height;
+      probe.remove();
+      return Number.isFinite(v) ? v : 0;
+    };
     const fit = () => {
       W = innerWidth; H = innerHeight;
       top = inset('--sys-t') + 64;
@@ -175,10 +184,11 @@ export function MagicalFlight({ blobId, mode, design, economy = false, onEnd }: 
   }, [url, mode, aspect, design?.speed, design?.range, design?.size, economy]);
 
   if (!url) return null;
-  // The flight is a decoration layer: it lives between the backdrop and the content scroller (#root), so it glides
-  // behind cards, titles, Advent days, buttons and documents instead of covering them. Only "Dừng bay" sits on top.
+  // V1.4.5: the flight is drawn ON a dedicated stage above the content scroller (it was hidden behind opaque cards in
+  // V1.4.4) but below the tab bar, sheets and toasts. The stage is clipped to the band between the system safe area and
+  // the tab bar, never takes pointer events, and the one "Dừng bay" button is the only interactive part.
   return <>
-    {createPortal(<div className="flight-layer" data-testid="magical-flight" data-mode={mode} aria-hidden="true">
+    {createPortal(<div className="flight-layer flight-stage" data-testid="magical-flight" data-mode={mode} aria-hidden="true">
       <canvas ref={cv} className="flight-dust" />
       <div ref={el} className="flight-sleigh">
         <img src={url} alt="" draggable={false} onLoad={(e: any) => e.target.naturalWidth && setAspect(e.target.naturalWidth / e.target.naturalHeight)} />

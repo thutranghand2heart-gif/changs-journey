@@ -133,6 +133,13 @@ function usePlayback() {
 }
 
 /** True while this journey's personal music is actually playing (header indicator). */
+/**
+ * V1.4.5: no "audio/*" wildcard. On iOS a wildcard media type makes Safari offer Photo Library / Take Video before
+ * "Choose File"; explicit audio extensions + audio MIME types point the picker at Files. Files with a missing or odd
+ * MIME type are still recognised by extension and retyped on import.
+ */
+export const AUDIO_ACCEPT = '.mp3,.m4a,.aac,.wav,audio/mpeg,audio/mp3,audio/x-m4a,audio/aac,audio/wav,audio/x-wav';
+
 export function useMusicPlaying(journeyId: string) {
   const playback = usePlayback();
   return !!playback && playback.journey === journeyId && playback.playing;
@@ -238,7 +245,7 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
   /** Imports into the shown playlist, creating "Nhạc của tôi" first when the library is empty. Reports only what was really stored. */
   const importTracks = async () => {
     if (busy) return;
-    const files = await pickFiles('audio/*,.mp3,.m4a,.aac,.wav', true);
+    const files = await pickFiles(AUDIO_ACCEPT, true);
     if (!files.length) return;
     setBusy(true);
     try {
@@ -271,7 +278,7 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
   };
 
   const importEnvironment = async () => {
-    const [file] = await pickFiles('audio/*,.mp3,.m4a,.aac,.wav');
+    const [file] = await pickFiles(AUDIO_ACCEPT);
     if (!file) return;
     const mime = audioMime(file);
     if (!mime.startsWith('audio/') || !player().canPlayType(mime) || file.size > 40 * 1024 ** 2) {

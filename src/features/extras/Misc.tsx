@@ -326,6 +326,16 @@ function TreePlacement() {
   return (
     <section className="card stack-s" data-testid="tree-placement">
       <h4>{t('🎄 Cây thông trên trang chủ')}</h4>
+      {/* V1.4.5: existing choices are never changed silently — the new Hero layout is offered, the user decides. */}
+      {!draft && (committed.placement === 'journey' || committed.placement === 'fixed') && (
+        <div className="tree-upgrade" data-testid="tree-upgrade">
+          <p className="muted xsmall">{t('Bố cục mới: cây thông nằm trong phần đầu Trang chủ và hòa dần vào nền ngọc lục bảo khi cuộn, chữ luôn dễ đọc.')}</p>
+          <button className="btn small primary" onClick={async () => {
+            await updateJourneySettings(j.id, { treeArt: { ...committed, placement: 'hero' } });
+            toast(t('Đã áp dụng bố cục mới. Có thể chọn lại “Nền toàn chuyến đi” bất cứ lúc nào.'), 'ok');
+          }}>{t('Áp dụng bố cục mới')}</button>
+        </div>
+      )}
       {!draft ? <button className="btn small" onClick={() => { setHistory([]); setDraft(committed); }}><LuPenLine size={16} /> {t('edit')}</button> : <>
         <div className="seg tree-view-seg" role="group" aria-label={t('Khung xem trước')}>
           <button className={view === 'screen' ? 'on' : ''} aria-pressed={view === 'screen'} onClick={() => setView('screen')}>{t('Mô phỏng màn hình')}</button>

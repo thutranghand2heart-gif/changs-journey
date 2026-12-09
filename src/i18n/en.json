@@ -1467,5 +1467,8 @@
   "Nhập ảnh của bạn": "Import your image",
   "Xem ảnh gốc": "View original",
   "đang dùng mặc định": "using the default",
-  "Ảnh bạn đã nhập": "Your imported image"
+  "Ảnh bạn đã nhập": "Your imported image",
+  "Bố cục mới: cây thông nằm trong phần đầu Trang chủ và hòa dần vào nền ngọc lục bảo khi cuộn, chữ luôn dễ đọc.": "New layout: the tree sits in the Trip Home header and fades into the emerald background as you scroll, so text stays easy to read.",
+  "Áp dụng bố cục mới": "Apply new layout",
+  "Đã áp dụng bố cục mới. Có thể chọn lại “Nền toàn chuyến đi” bất cứ lúc nào.": "New layout applied. You can choose “Whole-trip background” again at any time."
 }

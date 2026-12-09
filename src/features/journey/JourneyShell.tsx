@@ -39,6 +39,11 @@ export const TABS = [
 ];
 
 const SKY_TABS = ['journey', 'magic', 'map'];
+/** V1.4.5 background levels: documents are presented on a plain, effect-free emerald; text-heavy screens get a calm,
+ * dimmed backdrop; Trip Home and the playful pages keep the full artwork. */
+const PLAIN_TABS = ['travel-doc', 'emergency', 'vault', 'backup', 'export', 'share'];
+const SOFT_TABS = ['journey', 'wallet', 'pose', 'music', 'checklist', 'budget', 'weather', 'transport', 'language', 'appearance', 'background', 'edit', 'search', 'features', 'translate', 'offline', 'artwork', 'food', 'capsules'];
+export const bgLevel = (tab: string) => (PLAIN_TABS.includes(tab) ? 'plain' : SOFT_TABS.includes(tab) ? 'soft' : 'full');
 
 export function JourneyShell({ id, tab, children }: { id: string; tab: string; children: (d: JourneyData) => ReactNode }) {
   const [saved, loaded, err] = useLive(() => load(id), [id], null as JourneyData | null);
@@ -79,12 +84,12 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
       <div className={`journey-root theme-${s.theme} font-${s.fontStyle} ${editing ? 'is-editing' : ''}`} style={themeStyle(tk, s.fontStyle)}>
         {/* V1.4.2: decoration layers live outside the content scroller (#root), so they may extend under the status bar
             while text and controls never can. Order: theme background · personal background · tree · effects. */}
-        {createPortal(<div className={`journey-backdrop theme-${s.theme}`} style={themeStyle(tk, s.fontStyle)} aria-hidden="true">
+        {createPortal(<div className={`journey-backdrop theme-${s.theme}`} data-bg-level={bgLevel(tab)} style={themeStyle(tk, s.fontStyle)} aria-hidden="true">
           <div className="journey-bg" />
           {bg && primary && <BgLayer bg={bg} />}
           {s.treeArt?.layer !== 'front' && treeLayer}
-          {!s.seasonal && SKY_TABS.includes(tab) && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
-          {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && tab !== 'travel-doc' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} tab={tab} />}
+          {!s.seasonal && SKY_TABS.includes(tab) && bgLevel(tab) !== 'plain' && s.theme === 'christmas-emerald' && s.decorations && !reduced && !gs.performanceMode && <div className="sky-layer"><Snow density={0.8} /></div>}
+          {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && bgLevel(tab) !== 'plain' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} tab={tab} />}
           {s.treeArt?.layer === 'front' && treeLayer}
         </div>, document.body)}
         <div className="journey-content">

@@ -3,7 +3,9 @@ import { FeatureDesignTitle } from '../../ui/design';
 import { cityName } from '../../lib/cityNames';
 import { useEffect, useState } from 'react';
 import { MagicalFlight } from './MagicalFlight';
-import { Field, PageHeader, go, useToast, useBlobUrl } from '../../ui/core';
+import { Field, PageHeader, Sheet, go, useToast, useBlobUrl } from '../../ui/core';
+import { OFFICIAL_ART } from '../../lib/officialArt';
+import type { ReactNode } from 'react';
 import { useJourney } from '../journey/JourneyShell';
 import { useApp } from '../../ui/app-context';
 import { Snow, SkyControls } from '../../art/Snow';
@@ -95,7 +97,13 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
           <span><i className="lg ready"><LuGift size={9} /></i>{t('Có thể mở')}</span>
           <span><i className="lg opened"><LuCheck size={9} /></i>{t('Đã mở')}</span>
         </div>
-        {door && <p className="advent-msg display" data-testid="advent-msg"><span className="advent-msg-date">{door}/12</span> {j.adventMessages?.[door - 1] ? <Tx s="journeys" r={j} f={`adventMessages.${door - 1}`} /> : t(DEFAULT_ADVENT[door - 1])}</p>}
+        <AdventCard
+          day={door}
+          year={year}
+          message={door ? (j.adventMessages?.[door - 1] ? <Tx s="journeys" r={j} f={`adventMessages.${door - 1}`} /> : t(DEFAULT_ADVENT[door - 1])) : null}
+          reduced={reduced}
+          onClose={() => setDoor(null)}
+        />
       </section>
 
       <section className="glass-card">
@@ -140,7 +148,6 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
               <button className="btn primary" data-testid="flight-once" onClick={() => setFlight('once')} disabled={reduced || !!flight}>{t('Bay một vòng')}</button>
               <button className="btn" data-testid="flight-loop" onClick={() => setFlight('loop')} disabled={reduced || flight === 'loop'}>{t('Bay liên tục')}</button>
               <button className="btn" onClick={() => setFlight('timed')} disabled={reduced || flight === 'timed'}>{t('Bay trong 26 giây')}</button>
-              {flight && <button className="btn ghost" onClick={() => setFlight(null)}>{t('Dừng bay')}</button>}
             </div>
           </>
         ) : (
@@ -168,5 +175,30 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
       {flight && !reduced && <MagicalFlight blobId={stickerId} mode={flight} design={design} economy={globalSettings.performanceMode} onEnd={() => setFlight(null)} />}
       {shake > 0 && !reduced && <div className="magic-snow"><Snow key={shake} density={0.6} burst={40} /></div>}
     </div>
+  );
+}
+
+/**
+ * V1.4.5 — the opened Advent day is a Christmas card in a bottom sheet (portalled to <body>, inside the safe area, above
+ * the tab bar, scrollable). The grid underneath never scrolls or jumps: closing returns to exactly where the user was.
+ */
+function AdventCard({ day, year, message, reduced, onClose }: { day: number | null; year: string; message: ReactNode; reduced: boolean; onClose: () => void }) {
+  const lang = getLang();
+  const date = day ? new Date(Date.UTC(Number(year), 11, day, 12)) : null;
+  const dateLabel = date ? new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : lang === 'ko' ? 'ko-KR' : lang === 'en' ? 'en-GB' : 'vi-VN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(date) : '';
+  return (
+    <Sheet open={day != null} onClose={onClose}>
+      {day != null && (
+        <div className={`advent-card ${reduced ? '' : 'advent-card-anim'}`} data-testid="advent-card">
+          <div className="advent-card-art" aria-hidden="true">
+            <img src={OFFICIAL_ART['tree-wanderlust'].files.thumb} alt="" draggable={false} />
+            <span className="advent-card-day display">{day}</span>
+          </div>
+          <p className="advent-card-date">{dateLabel}</p>
+          <p className="advent-msg display" data-testid="advent-msg"><span className="advent-msg-date">{day}/12</span> {message}</p>
+          <button className="btn primary advent-card-close" data-testid="advent-close" onClick={onClose}>{t('Đóng')}</button>
+        </div>
+      )}
+    </Sheet>
   );
 }

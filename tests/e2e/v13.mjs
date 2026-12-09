@@ -116,8 +116,10 @@ await step('C3 Chang’s Magical Flight: the personal sticker flies the whole vi
   assert(Math.max(...ys) - Math.min(...ys) > 844 * 0.25, 'altitude barely changes');
   assert(Math.min(...samples.map(s => s.top)) >= 64 - 1, 'flies into the status bar / header band');
   assert(Math.max(...samples.map(s => s.bottom)) <= 844 - 108 + 1, 'flies over the tab bar');
-  const layers = await page.evaluate(() => ({ flight: getComputedStyle(document.querySelector('.flight-layer')).zIndex, root: getComputedStyle(document.getElementById('root')).zIndex, stop: document.querySelector('[data-testid="flight-stop"]').getBoundingClientRect().bottom, nav: document.querySelector('.tabbar').getBoundingClientRect().top }));
-  assert(Number(layers.flight) < Number(layers.root), 'the sleigh must glide behind the content, never over it');
+  const layers = await page.evaluate(() => ({ flight: getComputedStyle(document.querySelector('.flight-layer')).zIndex, root: getComputedStyle(document.getElementById('root')).zIndex, tabbar: getComputedStyle(document.querySelector('.tabbar')).zIndex, events: getComputedStyle(document.querySelector('.flight-layer')).pointerEvents, stop: document.querySelector('[data-testid="flight-stop"]').getBoundingClientRect().bottom, nav: document.querySelector('.tabbar').getBoundingClientRect().top }));
+  // V1.4.5: visible above the content (V1.4.4 hid it behind opaque cards), below the tab bar, never takes taps
+  assert(Number(layers.flight) > Number(layers.root) && Number(layers.flight) < Number(layers.tabbar), `flight stage order ${JSON.stringify(layers)}`);
+  assert(layers.events === 'none', 'flight stage takes pointer events');
   assert(layers.stop <= layers.nav, '"Dừng bay" sits above the tab bar');
   assert(Math.max(...ws) / Math.min(...ws) > 1.4, 'no near/far scaling');
   assert(samples.some((s) => s.flip) && samples.some((s) => !s.flip), 'never turns around');
@@ -146,6 +148,7 @@ await step('C4 Advent doors: future / ready / opened are distinct; future cannot
   assert(await page.locator('.advent-door').nth(2).locator('.door-burst').count(), 'no light/dust burst');
   await page.waitForTimeout(900);
   assert((await page.getByTestId('advent-msg').innerText()).includes('3/12'), 'message');
+  await page.getByTestId('advent-close').click();
   await page.reload();
   await page.waitForTimeout(800);
   assert((await page.locator('.advent-door').nth(2).getAttribute('data-state')) === 'opened', 'not persisted');

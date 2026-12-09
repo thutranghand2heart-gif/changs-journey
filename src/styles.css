@@ -1206,3 +1206,67 @@ body.no-scroll #root { overflow: hidden; }
   background: linear-gradient(100deg, color-mix(in srgb, var(--bg-deep, #061814) 62%, transparent) 0%, color-mix(in srgb, var(--bg-deep, #061814) 22%, transparent) 55%, transparent 80%); }
 .feature-grid .feature-tile { height: auto !important; min-height: 54px; align-items: center; }
 .feature-grid .feature-tile > span { line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+
+/* ═══════════════════════════ V1.4.5 — UI architecture refactor (iPhone video 09/12) ═══════════════════════════
+   Layer order (back → front): background (.journey-bg) · decorative artwork/effects (.journey-backdrop) · content
+   scroller (#root, z1) · flight stage (z850, decoration only, clipped to the safe band) · tab bar (z900) ·
+   sheets/modals (z1000) · toasts. Text and controls never live in the system safe area. */
+
+/* Magical Flight: drawn on its own stage ABOVE the content (it was invisible behind opaque cards in V1.4.4), clipped
+   to the band between the Dynamic Island and the tab bar, never takes taps. */
+.flight-layer.flight-stage { z-index: 850 !important; pointer-events: none !important;
+  clip-path: inset(var(--sys-t) 0 calc(var(--safe-b) + var(--tabbar-h) + 14px) 0); }
+body.no-scroll .flight-stage, body.no-scroll .flight-stop { visibility: hidden; }
+.flight-stop { z-index: 905 !important; min-width: 44px; min-height: 44px !important; }
+
+/* Background levels by screen. full: Trip Home & playful pages; soft: text-heavy pages; plain: documents/QR. */
+.journey-backdrop .tree-stage { transition: opacity 300ms ease; }
+.journey-backdrop[data-bg-level="full"] .tree-stage { opacity: .78; }
+.journey-backdrop[data-bg-level="soft"] .tree-stage { opacity: .26; }
+.journey-backdrop[data-bg-level="soft"] .bg-layer { opacity: .45; }
+.journey-backdrop[data-bg-level="plain"] .tree-stage,
+.journey-backdrop[data-bg-level="plain"] .bg-layer,
+.journey-backdrop[data-bg-level="plain"] .sky-layer,
+.journey-backdrop[data-bg-level="plain"] .seasonal-sky { display: none !important; }
+/* the tree melts into emerald: a calm column behind the text on the left, the whole lower half dimmed so gold lights
+   never sit behind tiles and labels */
+.journey-backdrop[data-bg-level="full"]:has(.tree-stage)::after,
+.journey-backdrop[data-bg-level="soft"]:has(.tree-stage)::after {
+  background:
+    linear-gradient(to bottom, transparent 0, transparent 38%, color-mix(in srgb, var(--bg-deep, #061814) 58%, transparent) 62%, color-mix(in srgb, var(--bg-deep, #061814) 78%, transparent) 100%),
+    linear-gradient(100deg, color-mix(in srgb, var(--bg-deep, #061814) 66%, transparent) 0%, color-mix(in srgb, var(--bg-deep, #061814) 30%, transparent) 55%, transparent 82%); }
+.tree-upgrade { display: grid; gap: 6px; padding: 10px 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); }
+
+/* Advent: the grid used 1fr (= minmax(auto, 1fr)); with aspect-ratio doors the automatic minimum size could blow the
+   columns up to ~100px each while a door was swinging (video 01:27–01:34: grid suddenly 1.6× and wider than the
+   screen; reproduced in the V1.4.5 test as 5 × 99 px in a 331 px grid). Columns are now minmax(0, 1fr), doors have
+   min-width 0, there is no shared 3D perspective on the grid, and the grid clips its paint. */
+.advent { perspective: none !important; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; contain: paint; overflow: hidden; padding: 2px; }
+.advent-door { transform-style: flat !important; min-width: 0; min-height: 0; width: 100%; contain: size layout; }
+.advent-door.opened .door-panel, .advent-door.opening .door-panel { transform: perspective(500px) rotateY(-100deg) !important; }
+.advent-door .door-burst::before { inset: 0 !important; }
+/* the opened day: a Christmas card in a bottom sheet */
+.advent-card { display: grid; justify-items: center; gap: 10px; padding: 4px 4px 8px; text-align: center; }
+.advent-card-art { position: relative; width: min(56vw, 210px); aspect-ratio: 1003 / 1300; display: grid; place-items: end center; overflow: hidden;
+  border-radius: 18px; background: radial-gradient(120% 90% at 50% 10%, #1d5a45, #0b2e23 72%); box-shadow: inset 0 0 0 1.5px #d5b477, 0 10px 26px rgba(0,0,0,.35); }
+.advent-card-art img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; }
+.advent-card-day { position: absolute; top: 8px; left: 10px; min-width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%;
+  background: #8b1e2d; color: #fff4d6; font-size: 1.4rem; font-weight: 700; box-shadow: 0 0 0 1.5px #e9cf96; }
+.advent-card-date { margin: 0; color: var(--muted); font-size: .9rem; text-transform: capitalize; }
+.advent-card .advent-msg { width: 100%; margin: 0; font-size: 1.1rem; line-height: 1.45; text-align: left; }
+.advent-card-close { min-width: 140px; min-height: 44px; }
+.advent-card-anim { animation: advent-card-in 520ms cubic-bezier(.2,.8,.2,1); }
+@keyframes advent-card-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+
+/* Snow Globe: whole globe + base and its controls fit in one screen */
+.magic .globe-art { width: min(100%, 340px, calc((100dvh - var(--sys-t) - var(--tabbar-h) - var(--safe-b) - 190px) * .82)) !important; }
+
+/* Checklist: readable rows, aligned checkbox, 44px delete target, done items grouped below */
+.check-row { align-items: flex-start; gap: 6px; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); }
+.check-row:first-of-type { border-top: 0; }
+.check-row .toggle-row { align-items: flex-start; min-height: 44px; padding: 10px 0; line-height: 1.4; }
+.check-row .toggle-row input { flex: none; width: 20px; height: 20px; margin: 0; }
+.check-row .toggle-row span { overflow-wrap: anywhere; }
+.check-row.is-done .toggle-row span { opacity: .62; }
+.check-row.first-done { margin-top: 8px; border-top: 1px dashed color-mix(in srgb, var(--accent) 35%, transparent); }
+.check-del { flex: none; width: 44px; height: 44px; }
