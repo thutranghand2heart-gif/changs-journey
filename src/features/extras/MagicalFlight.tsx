@@ -128,14 +128,17 @@ export function MagicalFlight({ blobId, mode, design, economy = false, onEnd }: 
       const halfW = width * scale / 2, halfH = height * scale / 2;
       // vertical: the path's 0..1 band is mapped into the safe zone, so the sleigh never reaches the Dynamic Island,
       // the page title bar or the tab bar
-      const yRel = Math.min(1, Math.max(0, .42 + (p[1] - .42) * amount));
-      const y = Math.min(bottom - halfH, Math.max(top + halfH, top + halfH + yRel * Math.max(0, bottom - top - 2 * halfH)));
       // horizontal: enter/leave from the side only at the very start/end of a single pass; otherwise stay on screen
       const edge = mode === 'once' && (progress < .035 || progress > .965);
       const x = edge ? p[0] * W : Math.min(W - halfW * .6, Math.max(halfW * .6, p[0] * W));
       const vx = (p[0] - prev[0]) * W, vy = (p[1] - prev[1]) * H;
       if (Math.abs(vx) > .4) face = vx >= 0 ? 1 : -1;
       const tilt = Math.max(-16, Math.min(16, Math.atan2(vy, Math.abs(vx) + .001) * 180 / Math.PI));
+      // the banked sleigh's bounding box is taller than the upright one: clamp with the rotated half-height
+      const rad = Math.abs(tilt) * Math.PI / 180;
+      const halfBox = halfH * Math.cos(rad) + halfW * Math.sin(rad);
+      const yRel = Math.min(1, Math.max(0, .42 + (p[1] - .42) * amount));
+      const y = Math.min(bottom - halfBox, Math.max(top + halfBox, top + halfBox + yRel * Math.max(0, bottom - top - 2 * halfBox)));
       node.style.transform = `translate3d(${x - width / 2}px, ${y - height / 2}px, 0) rotate(${tilt * face}deg) scaleX(${face}) scale(${scale})`;
       prev = p;
 
