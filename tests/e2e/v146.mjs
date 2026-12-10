@@ -151,9 +151,15 @@ try {
 
   // 4 · Advent paper card · 5 · one live sleigh · 6 · compact entry-card toolbar · 7 · Design Studio groups
   await route(page, trip + '/magic');
-  await page.locator('.advent-door[data-state="ready"], .advent-door[data-state="opened"]').nth(4).waitFor();
+  await page.waitForFunction(() => document.querySelectorAll('.advent-door').length === 25, null, { timeout: 20000 }).catch(async error => {
+    console.error('Advent grid missing on', await page.evaluate(() => location.hash + ' | ' + (document.getElementById('root')?.innerText ?? '').slice(0, 400)), errors);
+    throw error;
+  });
   await page.waitForTimeout(300);
-  await page.locator('.advent-door').nth(4).evaluate(el => el.click());
+  const states = await page.locator('.advent-door').evaluateAll(list => list.map(el => el.dataset.state));
+  const target = states.findIndex(state => state === 'ready' || state === 'opened');
+  assert.ok(target >= 0, `no openable Advent door: ${states.join(',')} (clock ${await page.evaluate(() => new Date().toISOString())})`);
+  await page.locator('.advent-door').nth(target).evaluate(el => el.click());
   await page.getByTestId('advent-card').waitFor();
   await page.waitForTimeout(700);
   const art = await rect(page, '.advent-paper .advent-card-art');
