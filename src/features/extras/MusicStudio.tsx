@@ -1,20 +1,22 @@
 import { FeatureDesignTitle } from '../../ui/design';
 import { useEffect, useRef, useState } from 'react';
-import { LuMusic2, LuPause, LuPlay, LuRepeat, LuRepeat1, LuShuffle, LuSkipBack, LuSkipForward, LuX } from 'react-icons/lu';
+import { LuEllipsis, LuMusic2, LuPause, LuPlay, LuRepeat, LuRepeat1, LuShuffle, LuSkipBack, LuSkipForward, LuX } from 'react-icons/lu';
+import { OFFICIAL_ART } from '../../lib/officialArt';
 import type { MusicDesign, MusicPlaylist, MusicTrack } from '../../db/schema';
 import { readBlob, saveFileAsBlob, updateJourneySettings } from '../../db/repo';
-import { audioMime, nextTrack } from '../../lib/music';
+import { audioMime, displayTrackName, isDefaultPlaylistName, nextTrack } from '../../lib/music';
 import { primeMedia, volumeControllable } from '../../lib/mediaUnlock';
 import { t } from '../../lib/i18n';
 import { uid } from '../../lib/util';
 import { isPlaying as boxPlaying, onAudio, startAmbience, stopAmbience } from '../../art/audio';
-import { Field, go, PageHeader, pickFiles, useBlobUrl, useToast } from '../../ui/core';
+import { Field, go, PageHeader, pickFiles, Sheet, useBlobUrl, useToast } from '../../ui/core';
 import { useJourney } from '../journey/JourneyShell';
 
 type Playback = { journey: string; list: string; track: string; playing: boolean };
 let audio: HTMLAudioElement | undefined;
 let objectUrl: string | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let timerAt: number | undefined;
 let ramp: ReturnType<typeof setInterval> | undefined;
 let state: Playback | undefined;
 let generation = 0;
@@ -92,7 +94,7 @@ function mediaSession(track: MusicTrack, list: MusicPlaylist, actions: { play: (
   if (!session) return;
   try {
     const Meta = (window as any).MediaMetadata;
-    if (Meta) session.metadata = new Meta({ title: track.label, album: list.name, artist: t('Những bước chân của Chang') });
+    if (Meta) session.metadata = new Meta({ title: displayTrackName(track.label), album: isDefaultPlaylistName(list.name) ? t(list.name.trim()) : list.name, artist: t('Những bước chân của Chang') });
     session.setActionHandler?.('play', actions.play);
     session.setActionHandler?.('pause', actions.pause);
     session.setActionHandler?.('nexttrack', actions.next);
@@ -153,13 +155,26 @@ export function JourneyMiniPlayer({ journeyId, hide }: { journeyId: string; hide
   const list = journey.settings.music?.playlists.find(item => item.id === playback.list);
   const track = list?.tracks.find(item => item.blobId === playback.track);
   if (!track) return null;
-  return <aside className="music-mini" aria-label={t('Trình phát thu gọn')}>
-    <button className="link-btn music-mini-title" onClick={() => go(`/j/${journeyId}/music`)}>{track.label}</button>
-    <button className="icon-btn" aria-label={playback.playing ? t('Tạm dừng nhạc') : t('Tiếp tục phát nhạc')} onClick={() => {
+  return <MiniBar journeyId={journeyId} title={displayTrackName(track.label)} coverId={list?.coverBlobId} theme={journey.settings.theme} playing={playback.playing}
+    onToggle={() => {
       if (playback.playing) pause(journey.settings.music?.fade);
       else { primeMedia(player()); void audio?.play().catch(() => go(`/j/${journeyId}/music`)); }
-    }}>{playback.playing ? <LuPause size={17} /> : <LuPlay size={17} />}</button>
-    <button className="icon-btn" aria-label={t('Ẩn trình phát')} onClick={() => setHiddenFor(playback.track)}><LuX size={17} /></button>
+    }}
+    onHide={() => setHiddenFor(playback.track)} />;
+}
+
+/** Compact player that floats just above the tab bar (never in the header or the Dynamic Island). "Ẩn" only hides the
+ * bar; the music keeps playing — pausing is the play/pause button. */
+function MiniBar({ journeyId, title, coverId, theme, playing, onToggle, onHide }: { journeyId: string; title: string; coverId?: string; theme: string; playing: boolean; onToggle: () => void; onHide: () => void }) {
+  const { url } = useBlobUrl(coverId);
+  useEffect(() => { document.body.classList.add('has-mini'); return () => document.body.classList.remove('has-mini'); }, []);
+  return <aside className="music-mini" aria-label={t('Trình phát thu gọn')} data-testid="music-mini">
+    <button className="music-mini-open" onClick={() => go(`/j/${journeyId}/music`)} aria-label={`${t('Mở trình phát')}: ${title}`}>
+      <span className="music-mini-cover">{url ? <img src={url} alt="" /> : <DefaultCover theme={theme} />}</span>
+      <span className="music-mini-title">{title}</span>
+    </button>
+    <button className="icon-btn" aria-label={playing ? t('Tạm dừng nhạc') : t('Tiếp tục phát nhạc')} onClick={onToggle}>{playing ? <LuPause size={18} /> : <LuPlay size={18} />}</button>
+    <button className="icon-btn" aria-label={t('Ẩn trình phát (nhạc vẫn phát)')} onClick={onHide}><LuX size={18} /></button>
   </aside>;
 }
 
@@ -180,6 +195,9 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
     ?? settings.playlists[0];
   const [name, setName] = useState('');
   const [minutes, setMinutes] = useState(15);
+  const [panel, setPanel] = useState<'library' | 'ambience' | 'timer'>('library');
+  const [menu, setMenu] = useState<string | undefined>(undefined);
+  const [timerEnds, setTimerEnds] = useState<number | undefined>(() => timerAt && timerAt > Date.now() ? timerAt : undefined);
   const playback = usePlayback();
   const { url: artworkUrl } = useBlobUrl(list?.coverBlobId);
   const [position, setPosition] = useState({ time: 0, duration: 0, seekable: false });
@@ -324,6 +342,8 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
   }
 
   const tracks = list?.tracks ?? [];
+  const menuIndex = tracks.findIndex(track => track.blobId === menu);
+  const menuTrack = menuIndex >= 0 ? tracks[menuIndex] : undefined;
   const current = index >= 0 ? tracks[index] : undefined;
   const canVolume = volumeControllable();
   const repeat = settings.repeat ?? 'off';
@@ -333,17 +353,26 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
     void save({ repeat: next });
   };
 
+  const listName = (item?: MusicPlaylist) => item ? (isDefaultPlaylistName(item.name) ? t(item.name.trim()) : item.name) : t('Thư viện nhạc');
+  const known = playback?.list === list?.id && position.duration > 0 ? position.duration : current?.duration;
+  const durationLabel = known ? formatPosition(known) : '–:––';
+  const moveTrack = (i: number, delta: number) => {
+    const next = [...tracks]; const j = i + delta;
+    if (!list || j < 0 || j >= next.length) return;
+    [next[i], next[j]] = [next[j], next[i]]; void replace({ ...list, tracks: next });
+  };
+
   return <div className="page music-page">
     <PageHeader title={<FeatureDesignTitle target="library:music" label={t('Xưởng âm nhạc')} />} back={`/j/${journey.id}`} />
     <div className="stack">
-      {/* 1 · Player — always first */}
-      <section className="card stack-s music-player" aria-label={t('Trình phát nhạc')} data-testid="music-player">
+      {/* 1 · Now playing — always first */}
+      <section className="card music-player" aria-label={t('Trình phát nhạc')} data-testid="music-player">
         <div className="music-cover-panel">
-          <div className="music-artwork">{artworkUrl ? <img src={artworkUrl} alt="" /> : <LuMusic2 size={46} />}</div>
+          <div className="music-artwork">{artworkUrl ? <img src={artworkUrl} alt="" /> : <DefaultCover theme={journey.settings.theme} />}</div>
           <div className="music-track-meta">
-            <p className="muted small">{list?.name ?? t('Thư viện nhạc')}</p>
-            <h2 className="display music-now">{current?.label ?? (tracks.length ? t('Chưa chọn bài hát') : t('Thư viện nhạc đang trống'))}</h2>
-            {playing && <p className="xsmall music-live">♪ {t('Đang phát')}</p>}
+            <p className="music-list-name">{listName(list)}</p>
+            <h2 className="display music-now" data-testid="music-now">{current ? displayTrackName(current.label) : (tracks.length ? t('Chưa chọn bài hát') : t('Thư viện nhạc đang trống'))}</h2>
+            {playing ? <p className="xsmall music-live">♪ {t('Đang phát')}</p> : current && <p className="xsmall muted">{t('Tạm dừng')}</p>}
           </div>
         </div>
         {tracks.length > 0 && <div className="music-time">
@@ -351,14 +380,14 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
             disabled={!(playback?.list === list?.id && position.seekable)} aria-label={t('Tiến trình phát')} onChange={(event: any) => {
               if (audio && audio.seekable.length) audio.currentTime = Number(event.target.value);
             }} />
-          <div><span>{formatPosition(playback?.list === list?.id ? position.time : 0)}</span><span>{formatPosition(playback?.list === list?.id && position.duration ? position.duration : current?.duration ?? 0)}</span></div>
+          <div><span>{formatPosition(playback?.list === list?.id ? position.time : 0)}</span><span data-testid="music-duration">{durationLabel}</span></div>
         </div>}
         {tracks.length > 0 ? <div className="music-transport">
-          <button className={`icon-btn ${settings.shuffle ? 'on' : ''}`} aria-pressed={!!settings.shuffle} aria-label={t('Phát ngẫu nhiên')} disabled={viewOnly} onClick={() => save({ shuffle: !settings.shuffle })}><LuShuffle size={18} /></button>
-          <button className="icon-btn" aria-label={t('Bài trước')} onClick={() => play(nextTrack(tracks, Math.max(index, 0), -1, true) ?? 0)}><LuSkipBack size={22} /></button>
+          <button className={`icon-btn ${settings.shuffle ? 'on' : ''}`} aria-pressed={!!settings.shuffle} aria-label={t('Phát ngẫu nhiên')} disabled={viewOnly} onClick={() => save({ shuffle: !settings.shuffle })}><LuShuffle size={20} /></button>
+          <button className="icon-btn" aria-label={t('Bài trước')} onClick={() => play(nextTrack(tracks, Math.max(index, 0), -1, true) ?? 0)}><LuSkipBack size={24} /></button>
           <button className="music-play" aria-label={playing ? t('Tạm dừng') : t('Phát')} data-testid="music-play" onClick={toggle}>{playing ? <LuPause size={30} /> : <LuPlay size={30} />}</button>
-          <button className="icon-btn" aria-label={t('Bài tiếp theo')} onClick={() => play(nextTrack(tracks, index, 1, true, settings.shuffle ? Math.random() : undefined) ?? 0)}><LuSkipForward size={22} /></button>
-          <button className={`icon-btn ${repeat !== 'off' ? 'on' : ''}`} aria-label={`${t('Lặp')}: ${repeat === 'track' ? t('Lặp một bài') : repeat === 'playlist' ? t('Lặp danh sách phát') : t('Tắt')}`} disabled={viewOnly} onClick={cycleRepeat}>{repeat === 'track' ? <LuRepeat1 size={18} /> : <LuRepeat size={18} />}</button>
+          <button className="icon-btn" aria-label={t('Bài tiếp theo')} onClick={() => play(nextTrack(tracks, index, 1, true, settings.shuffle ? Math.random() : undefined) ?? 0)}><LuSkipForward size={24} /></button>
+          <button className={`icon-btn ${repeat !== 'off' ? 'on' : ''}`} aria-label={`${t('Lặp')}: ${repeat === 'track' ? t('Lặp một bài') : repeat === 'playlist' ? t('Lặp danh sách phát') : t('Tắt')}`} disabled={viewOnly} onClick={cycleRepeat}>{repeat === 'track' ? <LuRepeat1 size={20} /> : <LuRepeat size={20} />}</button>
         </div> : <div className="music-empty stack-s">
           <p className="muted small">{t('Chưa có bài hát nào. Nhập tệp MP3, M4A, AAC hoặc WAV từ app Tệp.')}</p>
           {!viewOnly && <button className="btn primary" disabled={busy} onClick={importTracks} data-testid="music-import-empty">{t('Nhập nhạc')}</button>}
@@ -372,48 +401,43 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
           : <p className="xsmall muted">{t('Trên iPhone, âm lượng nhạc được chỉnh bằng nút âm lượng của máy.')}</p>)}
       </section>
 
-      {/* 2 · Library */}
-      {(list || !viewOnly) && <section className="card stack-s" aria-label={t('Danh sách phát')}>
-        <h3>{t('Danh sách phát')}</h3>
+      {/* 2 · Sections — one at a time, so nothing hides at the bottom of a long page */}
+      <div className="music-tabs" role="tablist" aria-label={t('Xưởng âm nhạc')}>
+        {([['library', t('Danh sách phát')], ['ambience', t('Âm thanh nền')], ['timer', t('Hẹn giờ')]] as const)
+          .filter(([key]) => key !== 'timer' || (!viewOnly && tracks.length > 0))
+          .filter(([key]) => key !== 'ambience' || !viewOnly || !!settings.ambience)
+          .map(([key, label]) => <button key={key} role="tab" aria-selected={panel === key} data-testid={`music-tab-${key}`} className={panel === key ? 'on' : ''} onClick={() => setPanel(key)}>{label}</button>)}
+      </div>
+
+      {panel === 'library' && (list || !viewOnly) && <section className="card stack-s" aria-label={t('Danh sách phát')} data-testid="music-library">
         {settings.playlists.length > 0 && <Field label={t('Danh sách phát')}><select value={(viewOnly ? viewPlaylist ?? settings.selected : settings.selected) ?? ''} onChange={(event: any) => {
           const selected = event.target.value || undefined;
           if (viewOnly) setViewPlaylist(selected);
           else void save({ selected });
         }}>
           <option value="">{t('Theo chủ đề')}</option>
-          {settings.playlists.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}
+          {settings.playlists.map(item => <option value={item.id} key={item.id}>{listName(item)}</option>)}
         </select></Field>}
         <ol className="music-list">
-          {tracks.map((track, i) => <li key={track.blobId} className={i === index ? 'on' : ''}>
-            <button className="music-row" onClick={() => play(i)} aria-label={`${t('Phát')}: ${track.label}`}>
+          {tracks.map((track, i) => <li key={track.blobId} className={i === index ? 'on' : ''} data-testid="music-track">
+            <button className="music-row" onClick={() => play(i)} aria-label={`${t('Phát')}: ${displayTrackName(track.label)}`}>
               <span className="music-row-n">{i === index && playing ? '♪' : i + 1}</span>
-              <span className="grow music-row-title">{track.label}</span>
-              {track.duration ? <span className="xsmall muted">{formatPosition(track.duration)}</span> : null}
+              <span className="grow music-row-title">{displayTrackName(track.label)}</span>
+              <span className="xsmall muted music-row-time">{track.duration ? formatPosition(track.duration) : ''}</span>
             </button>
-            {!viewOnly && <span className="row gap-xs">
-              <button className="icon-btn" aria-label={t('Di chuyển lên')} disabled={busy || i === 0} onClick={() => {
-                const next = [...tracks]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; void replace({ ...list!, tracks: next });
-              }}>↑</button>
-              <button className="icon-btn" aria-label={t('Di chuyển xuống')} disabled={busy || i === tracks.length - 1} onClick={() => {
-                const next = [...tracks]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; void replace({ ...list!, tracks: next });
-              }}>↓</button>
-              <button className="icon-btn" aria-label={`${t('delete')}: ${track.label}`} disabled={busy} onClick={() => {
-                if (playback?.track === track.blobId) pause();
-                void replace({ ...list!, tracks: tracks.filter(item => item !== track) });
-              }}><LuX size={16} /></button>
-            </span>}
+            {!viewOnly && <button className="icon-btn music-row-more" aria-label={`${t('Tùy chọn')}: ${displayTrackName(track.label)}`} data-testid="music-track-more" onClick={() => setMenu(track.blobId)}><LuEllipsis size={20} /></button>}
           </li>)}
         </ol>
-        {!viewOnly && <div className="row wrap gap-s">
-          {tracks.length > 0 && <button className="btn small" disabled={busy} onClick={importTracks}>{busy ? t('Đang nhập…') : t('Nhập nhạc')}</button>}
+        {!viewOnly && <div className="music-actions">
+          {tracks.length > 0 && <button className="btn small primary" disabled={busy} onClick={importTracks}>{busy ? t('Đang nhập…') : t('Nhập nhạc')}</button>}
           {list && <button className="btn small" onClick={importCover}>{t('Đổi ảnh bìa danh sách phát')}</button>}
           {list && <button className="btn small ghost" onClick={() => save({ selected: undefined, byTheme: { ...settings.byTheme, [journey.settings.theme]: list.id } })}>{t('Dùng danh sách này cho chủ đề hiện tại')}</button>}
         </div>}
-        {!viewOnly && list && tracks.some(track => track.blobId === current?.blobId) && <details className="music-rename">
-          <summary className="small">{t('Đổi tên bài đang chọn')}</summary>
-          <Field label={t('Tên hiển thị')}><input key={current!.blobId + current!.label} defaultValue={current!.label} maxLength={160} onBlur={(event: any) => {
-            const label = event.target.value.trim();
-            if (label && label !== current!.label) void replace({ ...list, tracks: tracks.map(item => item.blobId === current!.blobId ? { ...item, label } : item) });
+        {!viewOnly && list && <details className="music-rename">
+          <summary className="small">{t('Đổi tên danh sách phát')}</summary>
+          <Field label={t('Tên danh sách phát')}><input key={list.id + list.name} defaultValue={listName(list)} maxLength={80} onBlur={(event: any) => {
+            const value = event.target.value.trim();
+            if (value && value !== listName(list)) void replace({ ...list, name: value });
           }} /></Field>
         </details>}
         {!viewOnly && <form className="row gap-s music-new" onSubmit={(event: Event) => {
@@ -428,19 +452,17 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
         </form>}
       </section>}
 
-      {/* 3 · Ambience — independent player */}
-      {(!viewOnly || settings.ambience) && <section className="card stack-s">
-        <h3>{t('Âm thanh môi trường')}</h3>
+      {panel === 'ambience' && <section className="card stack-s" data-testid="music-ambience">
         <p className="xsmall muted">{t('Phát riêng, song song với nhạc khi iPhone cho phép.')}</p>
-        {settings.ambience && <>
-          <p>{settings.ambience.label}</p>
-          <button className="btn" onClick={toggleEnvironment}>{environmentActive ? t('Dừng âm thanh môi trường') : t('Phát âm thanh môi trường')}</button>
-          {!viewOnly && canVolume && <Field label={`${t('Âm lượng môi trường')} · ${Math.round((settings.ambienceVolume ?? .45) * 100)}%`}><input type="range" min="0" max="1" step=".05" value={settings.ambienceVolume ?? .45} onChange={(event: any) => {
-            const volume = Number(event.target.value);
-            if (ambiencePlayer && ambienceTrack === settings.ambience?.blobId) ambiencePlayer.volume = volume;
-            void save({ ambienceVolume: volume });
-          }} /></Field>}
-        </>}
+        {settings.ambience && <div className="music-amb-row">
+          <p className="grow music-amb-name">{displayTrackName(settings.ambience.label)}</p>
+          <button className={`btn small ${environmentActive ? 'primary' : ''}`} onClick={toggleEnvironment}>{environmentActive ? t('Dừng âm thanh môi trường') : t('Phát âm thanh môi trường')}</button>
+        </div>}
+        {settings.ambience && !viewOnly && canVolume && <Field label={`${t('Âm lượng môi trường')} · ${Math.round((settings.ambienceVolume ?? .45) * 100)}%`}><input type="range" min="0" max="1" step=".05" value={settings.ambienceVolume ?? .45} onChange={(event: any) => {
+          const volume = Number(event.target.value);
+          if (ambiencePlayer && ambienceTrack === settings.ambience?.blobId) ambiencePlayer.volume = volume;
+          void save({ ambienceVolume: volume });
+        }} /></Field>}
         {!viewOnly && <button className="btn small" onClick={importEnvironment}>{settings.ambience ? t('Thay âm thanh môi trường') : t('Nhập âm thanh môi trường')}</button>}
         <label className="row gap-s music-box"><input type="checkbox" checked={musicBox} onChange={async (event: any) => {
           if (!event.target.checked) return stopAmbience();
@@ -448,18 +470,46 @@ export function MusicStudio({ viewOnly = false }: { viewOnly?: boolean }) {
         }} /> {t('Hộp nhạc Giáng sinh có sẵn (tạo bằng âm thanh tổng hợp)')}</label>
       </section>}
 
-      {/* 4 · Sleep timer and fades */}
-      {!viewOnly && tracks.length > 0 && <section className="card stack-s">
-        <h3>{t('Hẹn giờ tắt nhạc')}</h3>
-        {canVolume && <label><input type="checkbox" checked={!!settings.fade} onChange={(event: any) => save({ fade: event.target.checked })} /> {t('Tăng giảm âm lượng từ từ')}</label>}
+      {panel === 'timer' && !viewOnly && tracks.length > 0 && <section className="card stack-s" data-testid="music-timer">
+        {timerEnds && <p className="music-timer-left">{t('Tắt nhạc lúc')} {new Date(timerEnds).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</p>}
+        {canVolume && <label className="row gap-s"><input type="checkbox" checked={!!settings.fade} onChange={(event: any) => save({ fade: event.target.checked })} /> {t('Tăng giảm âm lượng từ từ')}</label>}
         <Field label={t('Tắt nhạc sau (phút)')}><input type="number" min="1" max="180" value={minutes} onChange={(event: any) => setMinutes(Number(event.target.value))} /></Field>
         <div className="row wrap gap-s">
-          <button disabled={minutes < 1 || minutes > 180} className="btn small" onClick={() => { clearTimeout(timer); timer = setTimeout(() => pause(settings.fade), minutes * 60_000); toast(t('Đã hẹn giờ tắt nhạc.')); }}>{t('Hẹn giờ')}</button>
-          <button className="btn small ghost" onClick={() => clearTimeout(timer)}>{t('Hủy hẹn giờ')}</button>
+          <button disabled={minutes < 1 || minutes > 180} className="btn small primary" onClick={() => {
+            clearTimeout(timer); timerAt = Date.now() + minutes * 60_000; setTimerEnds(timerAt);
+            timer = setTimeout(() => { timerAt = undefined; pause(settings.fade); }, minutes * 60_000);
+            toast(t('Đã hẹn giờ tắt nhạc.'));
+          }}>{t('Hẹn giờ')}</button>
+          <button className="btn small ghost" disabled={!timerEnds} onClick={() => { clearTimeout(timer); timerAt = undefined; setTimerEnds(undefined); }}>{t('Hủy hẹn giờ')}</button>
         </div>
       </section>}
     </div>
+
+    <Sheet open={!!menuTrack} onClose={() => setMenu(undefined)} title={menuTrack ? displayTrackName(menuTrack.label) : ''}>
+      {menuTrack && list && <div className="stack-s" data-testid="music-track-menu">
+        <Field label={t('Tên hiển thị')}><input key={menuTrack.blobId + menuTrack.label} defaultValue={menuTrack.label} maxLength={160} data-testid="music-rename" onBlur={(event: any) => {
+          const label = event.target.value.trim();
+          if (label && label !== menuTrack.label) void replace({ ...list, tracks: tracks.map(item => item.blobId === menuTrack.blobId ? { ...item, label } : item) });
+        }} /></Field>
+        <div className="music-menu-row">
+          <button className="btn" disabled={busy || menuIndex <= 0} onClick={() => moveTrack(menuIndex, -1)}>↑ {t('Di chuyển lên')}</button>
+          <button className="btn" disabled={busy || menuIndex >= tracks.length - 1} onClick={() => moveTrack(menuIndex, 1)}>↓ {t('Di chuyển xuống')}</button>
+        </div>
+        <button className="btn danger" onClick={() => {
+          if (!confirm(t('Gỡ bài này khỏi danh sách phát?'))) return;
+          if (playback?.track === menuTrack.blobId) pause();
+          void replace({ ...list, tracks: tracks.filter(item => item.blobId !== menuTrack.blobId) });
+          setMenu(undefined);
+        }}>{t('Gỡ khỏi danh sách phát')}</button>
+      </div>}
+    </Sheet>
   </div>;
+}
+
+/** Default cover: the approved Christmas tree artwork for the Christmas theme, a themed vector note for the others. */
+function DefaultCover({ theme }: { theme: string }) {
+  if (theme === 'christmas') return <img src={OFFICIAL_ART['tree-wanderlust'].files.thumb} alt="" className="music-default-art" />;
+  return <span className={`music-default-cover cover-${theme}`}><LuMusic2 size={44} /></span>;
 }
 
 /** Reads the track length once at import (best effort; 0 when the browser cannot tell). */

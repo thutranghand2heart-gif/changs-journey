@@ -222,23 +222,26 @@ try {
   await p.locator('.music-artwork img').waitFor();
   // empty library shows an explicit import button inside the player card
   await choose(p, p.getByTestId('music-import-empty'), testAudio());
-  await p.getByRole('button', { name: 'Phát: synthetic-silence', exact: true }).waitFor();
+  await p.getByRole('button', { name: 'Phát: synthetic silence', exact: true }).waitFor();
   assert.equal((await dbRows(p, 'journeys'))[0].settings.music.playlists.find(list => list.name === 'Synthetic playlist').tracks.length, 1);
   await p.getByTestId('music-play').click();
   await p.getByRole('button', { name: 'Tạm dừng', exact: true }).waitFor();
   await p.getByLabel('Tiến trình phát', { exact: true }).waitFor();
   await route(p, origin, tripPath + '/map');
   await p.getByRole('button', { name: 'Tạm dừng nhạc', exact: true }).waitFor();
-  await p.getByRole('button', { name: 'Ẩn trình phát', exact: true }).click();
+  await p.getByRole('button', { name: 'Ẩn trình phát (nhạc vẫn phát)', exact: true }).click();
   assert.equal(await p.locator('.music-mini').count(), 0);
   await route(p, origin, tripPath + '/music');
   await p.getByRole('button', { name: 'Tạm dừng', exact: true }).click();
+  await p.getByTestId('music-tab-ambience').click(); // V1.4.6: ambience lives in its own section
   await choose(p, p.getByRole('button', { name: 'Nhập âm thanh môi trường' }), testAudio());
   await p.getByRole('button', { name: 'Phát âm thanh môi trường', exact: true }).click();
   await p.getByRole('button', { name: 'Dừng âm thanh môi trường', exact: true }).waitFor();
   await route(p, origin, tripPath + '/map');
   await route(p, origin, tripPath + '/music');
+  await p.getByTestId('music-tab-ambience').click();
   await p.getByRole('button', { name: 'Dừng âm thanh môi trường', exact: true }).click();
+  await p.getByTestId('music-tab-library').click();
   console.log('✔ Ambient audio import and independent playback across navigation');
   if (process.env.TEST_AUDIO_DIR) {
     for (const name of ['synth.mp3', 'synth.m4a']) {

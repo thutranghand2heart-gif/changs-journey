@@ -152,18 +152,21 @@ export function TravelDocPage() {
   };
   const linkedAtts = [out, ret, hotelDoc].filter(Boolean).flatMap((d) => attIds(d!)).map((id) => atts.find((a) => a.id === id)).filter(Boolean) as Attachment[];
 
+  // V1.4.6: one compact toolbar (language · short/detailed · present · copy) so the card itself fills the screen.
   const controls = (
-    <>
-      <div className="seg no-print" role="group" aria-label={t('Ngôn ngữ hiển thị của thẻ')}>
-        {(['zh', 'en', 'ko', 'vi'] as L[]).map((l) => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setCardLang(l)}>{({ zh: '中文', en: 'English', ko: '한국어', vi: t('Tiếng Việt') } as const)[l]}</button>)}
+    <div className="doc-toolbar no-print" data-testid="doc-toolbar">
+      <div className="seg seg-compact" role="group" aria-label={t('Ngôn ngữ hiển thị của thẻ')} title={t('Ngôn ngữ của thẻ độc lập với ngôn ngữ ứng dụng.')}>
+        {(['zh', 'en', 'ko', 'vi'] as L[]).map((l) => <button key={l} className={lang === l ? 'on' : ''} aria-label={({ zh: '中文', en: 'English', ko: '한국어', vi: t('Tiếng Việt') } as const)[l]} onClick={() => setCardLang(l)}>{({ zh: '中文', en: 'EN', ko: '한국어', vi: 'VI' } as const)[l]}</button>)}
       </div>
-      <p className="muted xsmall no-print">{t('Ngôn ngữ của thẻ độc lập với ngôn ngữ ứng dụng.')}</p>
-      <div className="seg no-print">
-        <button className={!detail ? 'on' : ''} onClick={() => setDetail(false)}>{t('Ngắn gọn')}</button>
-        <button className={detail ? 'on' : ''} onClick={() => setDetail(true)}>{t('Chi tiết')}</button>
+      <div className="doc-toolbar-row">
+        <div className="seg seg-compact">
+          <button className={!detail ? 'on' : ''} onClick={() => setDetail(false)}>{t('Ngắn gọn')}</button>
+          <button className={detail ? 'on' : ''} onClick={() => setDetail(true)}>{t('Chi tiết')}</button>
+        </div>
+        <button className="btn small primary doc-present" data-testid="card-present" onClick={() => setPresent(true)} aria-label={t('Trình chiếu toàn màn hình')}><LuMaximize2 size={16} /> <span>{t('Trình chiếu')}</span></button>
+        <button className="icon-btn doc-copy" onClick={copyCard} aria-label={t('Sao chép')}><LuCopy size={18} /></button>
       </div>
-
-    </>
+    </div>
   );
   const card = (
       <article ref={cardRef} className="travel-doc printable" style={{ fontSize: `${scale}rem` } as any} lang={lang === 'zh' ? 'zh-CN' : lang} data-testid="travel-card">
@@ -205,12 +208,6 @@ export function TravelDocPage() {
     <div className="page">
       <PageHeader title={<FeatureDesignTitle target="library:travel-doc" label={t('Thẻ thông tin nhập cảnh')} />} sub={t('Đưa cho nhân viên xem khi cần')} back={`/j/${j.id}`} />
       {!present && controls}
-      {!present && (
-        <div className="row gap-s wrap no-print">
-          <button className="btn small primary" data-testid="card-present" onClick={() => setPresent(true)}><LuMaximize2 size={14} /> {t('Trình chiếu toàn màn hình')}</button>
-          <button className="btn small" onClick={copyCard}><LuCopy size={14} /> {t('Sao chép')}</button>
-        </div>
-      )}
       {!present && card}
       {present && createPortal(
         <div className="present-overlay" data-testid="card-presentation">

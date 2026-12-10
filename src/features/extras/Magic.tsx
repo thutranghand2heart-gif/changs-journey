@@ -142,7 +142,7 @@ export function MagicPage({ viewOnly = false }: { viewOnly?: boolean }) {
         <h3 className="display">{t('Chuyến bay kỳ diệu của Chang')}</h3>
         {stickerUrl ? (
           <>
-            <img className="flight-preview" src={stickerUrl} alt="" draggable={false} />
+            <img className={`flight-preview ${flight ? "is-flying" : ""}`} src={stickerUrl} alt="" draggable={false} data-testid="flight-preview" />
             <p className="muted xsmall">{t('Xe tuần lộc của Chang bay lượn khắp màn hình: qua lại, lượn vòng, bay hình số 8 và kéo theo bụi sao vàng.')}</p>
             <div className="row gap-s wrap">
               <button className="btn primary" data-testid="flight-once" onClick={() => setFlight('once')} disabled={reduced || !!flight}>{t('Bay một vòng')}</button>
@@ -190,12 +190,19 @@ function AdventCard({ day, year, message, reduced, onClose }: { day: number | nu
     <Sheet open={day != null} onClose={onClose}>
       {day != null && (
         <div className={`advent-card ${reduced ? '' : 'advent-card-anim'}`} data-testid="advent-card">
-          <div className="advent-card-art" aria-hidden="true">
-            <img src={OFFICIAL_ART['tree-wanderlust'].files.thumb} alt="" draggable={false} />
-            <span className="advent-card-day display">{day}</span>
+          <div className="advent-paper">
+            <div className="advent-card-head">
+              <span className="advent-card-day display" aria-hidden="true">{day}</span>
+              <div className="grow">
+                <p className="advent-card-kicker">{t('Lịch Advent')}</p>
+                <p className="advent-card-date">{dateLabel}</p>
+              </div>
+            </div>
+            <div className="advent-card-art" aria-hidden="true">
+              <img src={OFFICIAL_ART['tree-wanderlust'].files.disp} alt="" draggable={false} />
+            </div>
+            <p className="advent-msg display" data-testid="advent-msg"><span className="advent-msg-date">{day}/12</span> {message}</p>
           </div>
-          <p className="advent-card-date">{dateLabel}</p>
-          <p className="advent-msg display" data-testid="advent-msg"><span className="advent-msg-date">{day}/12</span> {message}</p>
           <button className="btn primary advent-card-close" data-testid="advent-close" onClick={onClose}>{t('Đóng')}</button>
         </div>
       )}

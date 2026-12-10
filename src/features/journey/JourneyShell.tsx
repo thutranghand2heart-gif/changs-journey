@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { LuHouse, LuBookOpen, LuMap, LuCamera, LuWallet } from 'react-icons/lu';
 import type { Activity, Day, Journey, Place } from '../../db/schema';
 import * as db from '../../db/idb';
@@ -43,6 +43,20 @@ const SKY_TABS = ['journey', 'magic', 'map'];
  * dimmed backdrop; Trip Home and the playful pages keep the full artwork. */
 const PLAIN_TABS = ['travel-doc', 'emergency', 'vault', 'backup', 'export', 'share'];
 const SOFT_TABS = ['journey', 'wallet', 'pose', 'music', 'checklist', 'budget', 'weather', 'transport', 'language', 'appearance', 'background', 'edit', 'search', 'features', 'translate', 'offline', 'artwork', 'food', 'capsules'];
+/** V1.4.6: on Trip Home the backdrop artwork melts into emerald as the Hero scrolls away (CSS var --hero-fade 0→1). */
+function useHeroFade(active: boolean) {
+  useEffect(() => {
+    const root = document.getElementById('root');
+    const html = document.documentElement;
+    if (!active || !root) { html.style.setProperty('--hero-fade', '0'); return; }
+    let frame = 0;
+    const update = () => { frame = 0; html.style.setProperty('--hero-fade', String(Math.min(1, Math.max(0, root.scrollTop / 460)).toFixed(3))); };
+    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update); };
+    root.addEventListener('scroll', onScroll, { passive: true });
+    update();
+    return () => { root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); html.style.setProperty('--hero-fade', '0'); };
+  }, [active]);
+}
 export const bgLevel = (tab: string) => (PLAIN_TABS.includes(tab) ? 'plain' : SOFT_TABS.includes(tab) ? 'soft' : 'full');
 
 export function JourneyShell({ id, tab, children }: { id: string; tab: string; children: (d: JourneyData) => ReactNode }) {
@@ -51,6 +65,7 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
   const [editing, setEditingState] = useState(false);
   const [clean, setClean] = useState(false);
   const setEditing = (on: boolean) => { setEditingState(on); setClean(false); };
+  useHeroFade(tab === "" && loaded);
   if (!loaded) return <div className="page center muted">{t('Đang mở nhật ký…')}</div>;
   if (err) return <div className="page"><p className="error">{t('Lỗi bộ nhớ:')}{' '}{err}</p></div>;
   let data = saved;
@@ -84,7 +99,7 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
       <div className={`journey-root theme-${s.theme} font-${s.fontStyle} ${editing ? 'is-editing' : ''}`} style={themeStyle(tk, s.fontStyle)}>
         {/* V1.4.2: decoration layers live outside the content scroller (#root), so they may extend under the status bar
             while text and controls never can. Order: theme background · personal background · tree · effects. */}
-        {createPortal(<div className={`journey-backdrop theme-${s.theme}`} data-bg-level={bgLevel(tab)} style={themeStyle(tk, s.fontStyle)} aria-hidden="true">
+        {createPortal(<div className={`journey-backdrop theme-${s.theme}`} data-bg-level={bgLevel(tab)} data-home={tab === '' ? 'true' : undefined} style={themeStyle(tk, s.fontStyle)} aria-hidden="true">
           <div className="journey-bg" />
           {bg && primary && <BgLayer bg={bg} />}
           {s.treeArt?.layer !== 'front' && treeLayer}

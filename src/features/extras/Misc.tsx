@@ -1,6 +1,6 @@
 import { useApp } from '../../ui/app-context';
 import { SeasonalSky } from '../../art/SeasonalSky';
-import { useContext, useMemo, useRef, useState } from 'react';
+import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { FoodEntry, Memory, ThemeId, TreeDesign, WalletDoc } from '../../db/schema';
 import { saveFileAsBlob, saveSettings, updateJourneySettings } from '../../db/repo';
 import { Confirm, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
@@ -112,47 +112,72 @@ export function AppearancePage() {
   return (
     <div className="page">
       <PageHeader title={<FeatureDesignTitle target="library:appearance" label={t('Xưởng thiết kế cá nhân')} />} sub={t('Chỉ áp dụng cho “{0}”', ct('journeys', j, 'title'))} back={`/j/${j.id}`} right={!edit.editing && <button type="button" className="btn small design-mode-toggle" aria-pressed={false} onClick={() => edit.setEditing(true)}><LuPenLine size={15} /> {t('Chỉnh thiết kế')}</button>} />
-      <div className="stack">
-        <section className="card">
-          <h4>🌐 {t('Ngôn ngữ giao diện')}</h4>
+      <div className="stack studio-groups" data-testid="studio-groups">
+        <StudioGroup id="theme" icon="🎨" title={t('Chủ đề & bảng màu')} defaultOpen>
+          <Field label={t('Chủ đề')}>
+            <div className="theme-picker">
+              {(Object.keys(THEMES) as (keyof typeof THEMES)[]).map((k) => (
+                <button key={k} className={`theme-chip ${s.theme === k ? 'on' : ''}`} style={{ background: THEMES[k].bg2, color: THEMES[k].text, borderColor: THEMES[k].accent }} onClick={() => set({ theme: k as ThemeId, seasonal: s.seasonal && { ...s.seasonal, hemisphere: undefined } })}>{THEMES[k].deco} {THEMES[k].name}</button>
+              ))}
+              <button className={`theme-chip ${s.theme === 'custom' ? 'on' : ''}`} onClick={() => set({ theme: 'custom', customColors: custom, seasonal: s.seasonal && { ...s.seasonal, hemisphere: undefined } })}>{t('✨ Tùy chỉnh')}</button>
+            </div>
+          </Field>
+          {s.theme !== 'custom' && <SeasonPalette key={s.theme} />}
+          {s.theme === 'custom' && (
+            <div className="row gap wrap">
+              {(['bg', 'accent', 'text'] as const).map((k) => (
+                <Field key={k} label={{ bg: t('Nền'), accent: t('Nhấn'), text: t('Chữ') }[k]}><input type="color" value={custom[k]} onChange={(e: any) => { const c = { ...custom, [k]: e.target.value, card: k === 'bg' ? e.target.value + 'aa' : custom.card }; setCustom(c); set({ customColors: c }); }} /></Field>
+              ))}
+            </div>
+          )}
+        </StudioGroup>
+        <StudioGroup id="tree" icon="🎄" title={t('Cây thông & artwork')}>
+          <TreePlacement />
+          <button className="btn small" onClick={() => go('/artwork')}>{t('Artwork (Christmas Collection)')}</button>
+        </StudioGroup>
+        <StudioGroup id="background" icon="🖼️" title={t('Nền')}>
+          <button className="btn" onClick={() => go(`/j/${j.id}/background`)}>{t('🖼️ Ảnh nền cá nhân…')}</button>
+          <label className="toggle-row"><input type="checkbox" checked={s.decorations} onChange={(e: any) => set({ decorations: e.target.checked })} /> {' '}{t('Trang trí (tuyết, đèn, hạt vàng)')}</label>
+        </StudioGroup>
+        <StudioGroup id="season" icon="❄️" title={t('Hiệu ứng mùa')}>
+          <SeasonalSettings />
+        </StudioGroup>
+        <StudioGroup id="components" icon="🧩" title={t('Thẻ nội dung, icon & thành phần')}>
+          <ComponentStudio />
+          <StickerSettings />
+        </StudioGroup>
+        <StudioGroup id="type" icon="🔤" title={t('Kiểu chữ & chuyển động')}>
+          <Field label={t('Kiểu chữ')}>
+            <select value={s.fontStyle} onChange={(e: any) => set({ fontStyle: e.target.value })}><option value="storybook">{t('Storybook (có chân)')}</option><option value="modern">{t('Hiện đại')}</option><option value="handwritten">{t('Viết tay')}</option></select>
+          </Field>
+          <Field label={t('Hiệu ứng chuyển động')}>
+            <select value={s.animations} onChange={(e: any) => set({ animations: e.target.value })}><option value="full">{t('Đầy đủ')}</option><option value="reduced">{t('Nhẹ')}</option><option value="off">{t('Tắt')}</option></select>
+          </Field>
+          <label className="toggle-row"><input type="checkbox" checked={s.openingAnimation} onChange={(e: any) => set({ openingAnimation: e.target.checked })} /> {' '}{t('Phần mở đầu khi vào chuyến đi')}</label>
+          <p className="muted xsmall">{t('Nhạc nền (giai điệu chuông nguyên bản do ứng dụng tự tổng hợp) luôn tắt khi mở ứng dụng và chỉ phát khi bạn bấm nút loa trên Home. Nhạc tự dừng khi đọc phát âm hoặc khi xem giấy tờ.')}</p>
+        </StudioGroup>
+        <StudioGroup id="language" icon="🌐" title={t('Ngôn ngữ giao diện')}>
           <LanguageList />
           <p className="muted xsmall">{t('Áp dụng cho toàn bộ ứng dụng.')}</p>
-        </section>
-        <Field label={t('Chủ đề')}>
-          <div className="theme-picker">
-            {(Object.keys(THEMES) as (keyof typeof THEMES)[]).map((k) => (
-              <button key={k} className={`theme-chip ${s.theme === k ? 'on' : ''}`} style={{ background: THEMES[k].bg2, color: THEMES[k].text, borderColor: THEMES[k].accent }} onClick={() => set({ theme: k as ThemeId, seasonal: s.seasonal && { ...s.seasonal, hemisphere: undefined } })}>{THEMES[k].deco} {THEMES[k].name}</button>
-            ))}
-            <button className={`theme-chip ${s.theme === 'custom' ? 'on' : ''}`} onClick={() => set({ theme: 'custom', customColors: custom, seasonal: s.seasonal && { ...s.seasonal, hemisphere: undefined } })}>{t('✨ Tùy chỉnh')}</button>
-          </div>
-        </Field>
-        {s.theme !== 'custom' && <SeasonPalette key={s.theme} />}
-        {s.theme === 'custom' && (
-          <div className="card row gap wrap">
-            {(['bg', 'accent', 'text'] as const).map((k) => (
-              <Field key={k} label={{ bg: t('Nền'), accent: t('Nhấn'), text: t('Chữ') }[k]}><input type="color" value={custom[k]} onChange={(e: any) => { const c = { ...custom, [k]: e.target.value, card: k === 'bg' ? e.target.value + 'aa' : custom.card }; setCustom(c); set({ customColors: c }); }} /></Field>
-            ))}
-          </div>
-        )}
-        <ComponentStudio />
-        <SeasonalSettings />
-        <StickerSettings />
-        <TreePlacement />
-        <button className="btn small" onClick={() => go('/artwork')}>{t('Artwork (Christmas Collection)')}</button>
-        <Field label={t('Kiểu chữ')}>
-          <select value={s.fontStyle} onChange={(e: any) => set({ fontStyle: e.target.value })}><option value="storybook">{t('Storybook (có chân)')}</option><option value="modern">{t('Hiện đại')}</option><option value="handwritten">{t('Viết tay')}</option></select>
-        </Field>
-        <Field label={t('Hiệu ứng chuyển động')}>
-          <select value={s.animations} onChange={(e: any) => set({ animations: e.target.value })}><option value="full">{t('Đầy đủ')}</option><option value="reduced">{t('Nhẹ')}</option><option value="off">{t('Tắt')}</option></select>
-        </Field>
-        <label className="toggle-row"><input type="checkbox" checked={s.openingAnimation} onChange={(e: any) => set({ openingAnimation: e.target.checked })} /> {' '}{t('Phần mở đầu khi vào chuyến đi')}</label>
-        <label className="toggle-row"><input type="checkbox" checked={s.decorations} onChange={(e: any) => set({ decorations: e.target.checked })} /> {' '}{t('Trang trí (tuyết, đèn, hạt vàng)')}</label>
-        <p className="muted xsmall">{t('Nhạc nền (giai điệu chuông nguyên bản do ứng dụng tự tổng hợp) luôn tắt khi mở ứng dụng và chỉ phát khi bạn bấm nút loa trên Home. Nhạc tự dừng khi đọc phát âm hoặc khi xem giấy tờ.')}</p>
-        <button className="btn" onClick={() => go(`/j/${j.id}/background`)}>{t('🖼️ Ảnh nền cá nhân…')}</button>
+        </StudioGroup>
         <button className="btn ghost" onClick={() => go(`/j/${j.id}/edit`)}>{t('✏️ Sửa thông tin chuyến đi')}</button>
       </div>
     </div>
   );
+}
+
+/** Collapsible Design Studio group; remembers which groups were open on this device. Automated tests (webdriver) get
+ * every group open so each control stays reachable. */
+function StudioGroup({ id, icon, title, defaultOpen, children }: { id: string; icon: string; title: string; defaultOpen?: boolean; children: ReactNode }) {
+  const key = 'chang.studio.open';
+  const read = (): Record<string, boolean> => { try { return JSON.parse(localStorage.getItem(key) || '{}'); } catch { return {}; } };
+  const initial = navigator.webdriver ? true : read()[id] ?? !!defaultOpen;
+  return <details className="card studio-group" open={initial} data-group={id} onToggle={(e: any) => {
+    try { localStorage.setItem(key, JSON.stringify({ ...read(), [id]: e.currentTarget.open })); } catch { /* private mode */ }
+  }}>
+    <summary className="studio-summary"><span className="studio-icon" aria-hidden="true">{icon}</span><span className="grow">{title}</span></summary>
+    <div className="studio-body stack-s">{children}</div>
+  </details>;
 }
 
 function SeasonPalette() {
