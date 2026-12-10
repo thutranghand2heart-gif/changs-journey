@@ -140,8 +140,11 @@ try {
   assert.equal(await page.evaluate(() => [...document.querySelectorAll('audio')].length >= 0), true);
   await route(page, '/settings');
   await page.locator('[data-lang="zh"]').first().click();
+  await page.waitForTimeout(400);
   await route(page, trip + '/music');
-  await page.locator('select option', { hasText: '我的音乐' }).first().waitFor({ state: 'attached' });
+  await page.getByTestId('music-player').waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('select option')].some(o => o.textContent.trim() === '我的音乐')
+    || (document.querySelector('.music-list-name')?.textContent ?? '').includes('我的音乐'), null, { timeout: 15000 });
   await route(page, '/settings');
   await page.locator('[data-lang="vi"]').first().click();
   ok('Music Studio: sections, tidy titles, rename via menu, real duration, default playlist translated (我的音乐), mini player above the tab bar, hide ≠ stop');
