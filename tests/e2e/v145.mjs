@@ -115,6 +115,9 @@ try {
   await page.waitForTimeout(600);
   const gridDuring = await page.locator('[data-testid="advent"]').evaluate(el => { const g = el.getBoundingClientRect(); return { cols: getComputedStyle(el).gridTemplateColumns, sl: el.scrollLeft, door: [...el.children].slice(0, 6).map(d => Math.round(d.getBoundingClientRect().left - g.left) + '/' + Math.round(d.getBoundingClientRect().width)).join(' '), w: g.width, sw: el.scrollWidth, cw: el.clientWidth, far: [...el.querySelectorAll('*')].map(e => ({ c: String(e.className?.baseVal ?? e.className), r: Math.round(e.getBoundingClientRect().right - g.right) })).filter(x => x.r > 2).slice(0, 5) }; });
   assert.ok(Math.abs(gridDuring.w - grid.width) < 1 && gridDuring.sw <= gridDuring.cw + 1, `grid changed size while a door opened ${JSON.stringify(gridDuring)}`);
+  // let the sheet slide-in and the card unwrap finish before measuring the resting geometry
+  await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'), null, { timeout: 4000 }).catch(() => {});
+  await page.waitForTimeout(150);
   const card = await rect(page, '[role="dialog"]');
   const closeBtn = await rect(page, '[data-testid="advent-close"]');
   // the sheet surface may reach the screen edge; its content (close button included) stays inside the safe area
