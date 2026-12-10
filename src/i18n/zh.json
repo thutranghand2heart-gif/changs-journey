@@ -1482,5 +1482,19 @@
   "Tắt nhạc lúc": "音乐停止时间",
   "Âm thanh nền": "环境音",
   "Đổi tên danh sách phát": "重命名播放列表",
-  "Ẩn trình phát (nhạc vẫn phát)": "隐藏播放器（音乐继续播放）"
+  "Ẩn trình phát (nhạc vẫn phát)": "隐藏播放器（音乐继续播放）",
+  "Christmas Hero": "圣诞主视觉",
+  "Chỉnh tiếp": "继续编辑",
+  "Cây hiện mờ trên mọi màn hình của chuyến đi; ẩn ở giấy tờ, QR và thẻ nhập cảnh.": "圣诞树柔和地出现在旅程的每个页面；在证件、二维码和入境卡页面隐藏。",
+  "Cây trong phần đầu Trang chủ, tiêu đề có vùng riêng, cuộn cùng Hero rồi chuyển dần sang nền emerald.": "圣诞树位于首页顶部，标题有独立空间，随顶部一起滚动并渐渐融入祖母绿背景。",
+  "Cây đứng yên ở Trang chủ khi cuộn, mờ dần sau nội dung để chữ dễ đọc.": "滚动时圣诞树在首页保持不动，并在内容后方渐隐，文字依然清晰。",
+  "Nền Giáng sinh cố định": "固定圣诞背景",
+  "Nền xuyên suốt chuyến đi": "贯穿旅程的背景",
+  "Thông số hiển thị (để kiểm tra lỗi giao diện)": "显示参数（用于排查界面问题）",
+  "Xem thử": "预览",
+  "Xem thử trên Trang chủ": "在首页预览",
+  "Đang xem thử cây thông": "正在预览圣诞树",
+  "Đang xem thử cây thông — cuộn để kiểm tra": "正在预览圣诞树 — 滚动查看效果",
+  "Đo lại": "重新测量",
+  "Đã hủy, giữ nguyên thiết kế đã lưu.": "已取消，保存的设计保持不变。"
 }

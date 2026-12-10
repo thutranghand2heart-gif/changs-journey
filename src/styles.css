@@ -1389,3 +1389,55 @@ body.no-scroll .music-mini { visibility: hidden; }
 /* the drawn fallback tree (journeys without a chosen artwork) fades with the Hero too */
 .jhome .tree-stage:not(.tree-home) { opacity: calc(1 - var(--hero-fade, 0) * .78); transition: opacity 120ms linear; }
 .music-tabs button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: clamp(.78rem, 3.4vw, .9rem); }
+
+/* ═══════════════════════════ V1.4.7 — App shell & background renderer, consolidated ═══════════════════════════
+   One shell for every screen (later rules here win over the history above):
+     system safe area top │ #root = the only content scroller │ bottom navigation │ system safe area bottom
+   Background renderer (portal on <body>, never part of the scroller's height):
+     L0 .journey-bg colour · L1 gradient/light · L2 tree artwork · L3 snow/stars · L4 #root content ·
+     L5 header bits, mini player, tab bar · L6 sheets/overlays.
+   --vp-gap is measured from a real `position: fixed; bottom: 0` probe (src/lib/viewport.ts). */
+
+html, body { background: var(--c-forest) !important; }   /* any uncovered strip is the darkest app tone, never a lighter band */
+#root { top: calc(var(--sys-t) + 8px) !important; }      /* a clear band under the status bar / Dynamic Island: content never touches it */
+.journey-root .page, .jhome-inner { padding-top: 4px !important; }
+
+/* L2 — the tree. Fixed presets hang below the header row (star clear of the Dynamic Island) and stop above the tab bar;
+   the artwork is contained (never stretched or cropped) and sits on a soft dark pool so its own night sky has no edge. */
+.journey-backdrop .tree-stage, .jhome > .tree-stage:not(.tree-home) {
+  top: calc(var(--sys-t) + 56px) !important; bottom: calc(var(--nav-bottom) + var(--tabbar-h) + 12px) !important; height: auto !important;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 82%, transparent) !important; mask-image: linear-gradient(to bottom, #000 0, #000 82%, transparent) !important; }
+/* the home-only fixed stage lives in the (possibly short) fixed containing block; the backdrop is already extended */
+.jhome > .tree-stage:not(.tree-home) { bottom: calc(var(--nav-bottom) + var(--tabbar-h) + 12px - var(--vp-gap)) !important; }
+.journey-backdrop .tree-stage .tree-art.tree-official, .jhome > .tree-stage .tree-art.tree-official { height: 100% !important; width: auto !important; max-width: 100%; aspect-ratio: 1003 / 1568; }
+.tree-art.tree-official { position: relative; isolation: isolate; }
+.tree-art.tree-official::before { content: ''; position: absolute; inset: -14% -18% -6%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(1, 20, 14, .92) 0%, rgba(1, 22, 16, .78) 58%, rgba(2, 26, 19, 0) 100%); }
+.tree-art.tree-official img {
+  -webkit-mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, #000 70%, transparent 100%), linear-gradient(to bottom, #000 90%, transparent) !important;
+  -webkit-mask-composite: source-in !important;
+  mask-image: radial-gradient(ellipse 62% 58% at 50% 50%, #000 70%, transparent 100%), linear-gradient(to bottom, #000 90%, transparent) !important;
+  mask-composite: intersect !important; }
+/* Christmas Hero: the tree has its own column, the title its own space, the countdown starts below — no overlap */
+.hero.hero-tree { margin-bottom: 6px !important; align-items: center; }
+.hero-tree-art .tree-art.tree-official::before { inset: -6% -4% -2%; }
+/* the title always stays above the tree's dark pool, never hidden behind it */
+.hero-tree .hero-text { position: relative; z-index: 2; }
+.hero-tree + .countdown-card, .hero-tree ~ .today-card { position: relative; z-index: 1; }
+
+/* live tree preview bar */
+.tree-preview-bar { position: fixed; z-index: 950; left: 50%; transform: translateX(-50%); top: calc(var(--sys-t) + 10px); width: min(440px, calc(100vw - 20px));
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; border-radius: var(--r-m); border: 1px solid var(--border-strong);
+  background: color-mix(in srgb, var(--c-forest) 94%, transparent); box-shadow: var(--shadow-2); }
+.tree-preview-bar .btn { min-height: 40px; }
+/* presets */
+.tree-presets { display: grid; gap: 8px; }
+.tree-preset { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--r-m); border: 1px solid var(--border-soft); background: rgba(0,0,0,.16); }
+.tree-preset.on { border-color: var(--border-strong); box-shadow: var(--glow-gold); }
+.tree-preset-title { margin: 0 0 2px; font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tree-preset-badge { font-size: .7rem; padding: 1px 8px; border-radius: var(--r-pill); background: var(--accent); color: var(--button-ink, #1d1a14); font-weight: 600; }
+.tree-preset p { margin: 0; }
+/* diagnostics */
+.diag-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 8px 0; font-size: .8rem; font-variant-numeric: tabular-nums; }
+.diag-grid div { display: flex; justify-content: space-between; gap: 6px; border-bottom: 1px dashed var(--border-soft); }
+.diag-grid dt { color: var(--muted); } .diag-grid dd { margin: 0; }

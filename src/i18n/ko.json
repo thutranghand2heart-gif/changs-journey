@@ -1482,5 +1482,19 @@
   "Tắt nhạc lúc": "음악 종료 시각",
   "Âm thanh nền": "배경 소리",
   "Đổi tên danh sách phát": "재생목록 이름 바꾸기",
-  "Ẩn trình phát (nhạc vẫn phát)": "플레이어 숨기기(음악은 계속 재생)"
+  "Ẩn trình phát (nhạc vẫn phát)": "플레이어 숨기기(음악은 계속 재생)",
+  "Christmas Hero": "크리스마스 히어로",
+  "Chỉnh tiếp": "계속 편집",
+  "Cây hiện mờ trên mọi màn hình của chuyến đi; ẩn ở giấy tờ, QR và thẻ nhập cảnh.": "트리가 여행의 모든 화면에 은은하게 보여요. 서류, QR, 입국 카드 화면에서는 숨겨요.",
+  "Cây trong phần đầu Trang chủ, tiêu đề có vùng riêng, cuộn cùng Hero rồi chuyển dần sang nền emerald.": "트리가 여행 홈 상단에 놓이고 제목은 따로 공간을 가져요. 함께 스크롤되며 에메랄드 배경으로 자연스럽게 이어져요.",
+  "Cây đứng yên ở Trang chủ khi cuộn, mờ dần sau nội dung để chữ dễ đọc.": "스크롤해도 트리는 여행 홈에 고정되고 내용 뒤로 흐려져 글자가 잘 보여요.",
+  "Nền Giáng sinh cố định": "고정 크리스마스 배경",
+  "Nền xuyên suốt chuyến đi": "여행 전체 배경",
+  "Thông số hiển thị (để kiểm tra lỗi giao diện)": "화면 수치 (레이아웃 문제 확인용)",
+  "Xem thử": "미리 보기",
+  "Xem thử trên Trang chủ": "여행 홈에서 미리 보기",
+  "Đang xem thử cây thông": "크리스마스 트리 미리 보는 중",
+  "Đang xem thử cây thông — cuộn để kiểm tra": "트리 미리 보는 중 — 스크롤해서 확인하세요",
+  "Đo lại": "다시 측정",
+  "Đã hủy, giữ nguyên thiết kế đã lưu.": "취소했어요. 저장된 디자인은 그대로예요."
 }

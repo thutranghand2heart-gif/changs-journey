@@ -176,25 +176,26 @@ try {
   assert.equal((await level(trip + '/emergency')).level, 'plain');
   ok('Background levels: Trip Home full, text-heavy soft, documents plain without effects');
 
-  // 6 · existing "whole-trip background" choice is kept; the new Hero layout is offered, applied only on tap
+  // 6 · existing "whole-trip background" choice is kept; the Hero preset is offered and applied only after the live
+  //     preview's "Lưu" (V1.4.7 presets replace the V1.4.5 one-tap button)
   await route(page, trip + '/appearance');
   const tree = page.getByTestId('tree-placement');
-  await tree.getByRole('button').first().click();
+  await tree.locator('button').filter({ hasNotText: 'Xem thử' }).first().click();
   await tree.locator('select').first().selectOption('journey');
   await tree.getByRole('button', { name: 'Lưu', exact: true }).click();
   await page.getByText('Đã lưu cây thông.').waitFor();
   await page.reload();
-  await tree.getByTestId('tree-upgrade').waitFor();
+  await page.getByTestId('tree-preset-hero').waitFor();
   await route(page, trip);
   assert.ok(await page.locator('.journey-backdrop .tree-stage').count(), 'user choice changed silently');
   await route(page, trip + '/appearance');
-  await tree.getByRole('button', { name: 'Áp dụng bố cục mới' }).click();
-  await tree.getByTestId('tree-upgrade').waitFor({ state: 'hidden' });
-  await route(page, trip);
+  await page.getByTestId('tree-preset-hero').click();
+  await page.getByTestId('tree-preview-save').click();
+  await page.getByTestId('tree-preview-bar').waitFor({ state: 'hidden' });
   await page.waitForTimeout(400);
   assert.equal(await page.locator('.journey-backdrop .tree-stage').count(), 0, 'tree still on the fixed backdrop');
   assert.ok(await page.locator('.hero-tree').count(), 'tree not in the Hero');
-  ok('Tree: whole-trip choice kept, new Hero layout offered and applied only on tap');
+  ok('Tree: whole-trip choice kept, Hero preset offered and applied only after preview + Lưu');
 
   // 7 · checklist: 44px targets, done items grouped after open items
   await route(page, trip + '/checklist');

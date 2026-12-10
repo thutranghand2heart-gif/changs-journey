@@ -6,6 +6,7 @@ import { LanguageList } from '../../ui/Language';
 import { APP_VERSION } from '../../ui/UpdateNotice';
 import { bytes } from '../../lib/util';
 import { t } from '../../lib/i18n';
+import { viewportReport } from '../../lib/viewport';
 
 export function SettingsPage() {
   const { settings } = useApp();
@@ -55,8 +56,24 @@ export function SettingsPage() {
             {t('Yêu cầu lưu trữ bền vững')}</button>
           <p className="muted small">{t('Dữ liệu nằm trong bộ nhớ trình duyệt của iPhone. Nó có thể mất khi xóa ứng dụng khỏi Màn hình chính, xóa dữ liệu Safari, đổi máy, hoặc khi iOS dọn bộ nhớ. Hãy tạo bản sao lưu và lưu vào Tệp/iCloud Drive.')}</p>
         </div>
+        <DisplayDiagnostics />
         <p className="muted small center">{t('Những bước chân của Chang · phiên bản')}{' '}{APP_VERSION} {' '}{t('· dữ liệu chỉ lưu trên thiết bị này.')}</p>
       </div>
     </div>
+  );
+}
+
+/** On-device numbers for the app shell (safe areas, viewport, where fixed layers end). Nothing is sent anywhere; a
+ * screenshot of this card is enough to check the layout on a real iPhone instead of guessing. */
+function DisplayDiagnostics() {
+  const [report, setReport] = useState<ReturnType<typeof viewportReport> | null>(null);
+  return (
+    <details className="card display-diagnostics" data-testid="display-diagnostics" onToggle={(e: any) => { if (e.currentTarget.open) setReport(viewportReport()); }}>
+      <summary className="small">{t('Thông số hiển thị (để kiểm tra lỗi giao diện)')}</summary>
+      {report && <dl className="diag-grid">
+        {Object.entries(report).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{String(v)}</dd></div>)}
+      </dl>}
+      <button className="btn small ghost" onClick={() => setReport(viewportReport())}>{t('Đo lại')}</button>
+    </details>
   );
 }

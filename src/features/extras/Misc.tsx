@@ -1,6 +1,7 @@
 import { useApp } from '../../ui/app-context';
 import { SeasonalSky } from '../../art/SeasonalSky';
 import { useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { endTreePreview, peekTreePreview, startTreePreview } from '../../lib/treePreview';
 import type { FoodEntry, Memory, ThemeId, TreeDesign, WalletDoc } from '../../db/schema';
 import { saveFileAsBlob, saveSettings, updateJourneySettings } from '../../db/repo';
 import { Confirm, Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from '../../ui/core';
@@ -309,7 +310,8 @@ function TreeSource({ draft, onPick }: { draft: TreeDesign; onPick: (patch: Part
 function TreePlacement() {
   const { journey: j } = useJourney();
   const toast = useToast();
-  const [draft, setDraftState] = useState<TreeDesign | null>(null);
+  // coming back from "Xem thử trên Trang chủ" → "Chỉnh tiếp" resumes the previewed draft
+  const [draft, setDraftState] = useState<TreeDesign | null>(() => peekTreePreview(j.id) ?? null);
   const [history, setHistory] = useState<TreeDesign[]>([]);
   const [view, setView] = useState<'whole' | 'screen'>('screen');
   const [bare, setBare] = useState(false);
@@ -351,16 +353,20 @@ function TreePlacement() {
   return (
     <section className="card stack-s" data-testid="tree-placement">
       <h4>{t('🎄 Cây thông trên trang chủ')}</h4>
-      {/* V1.4.5: existing choices are never changed silently — the new Hero layout is offered, the user decides. */}
-      {!draft && (committed.placement === 'journey' || committed.placement === 'fixed') && (
-        <div className="tree-upgrade" data-testid="tree-upgrade">
-          <p className="muted xsmall">{t('Bố cục mới: cây thông nằm trong phần đầu Trang chủ và hòa dần vào nền ngọc lục bảo khi cuộn, chữ luôn dễ đọc.')}</p>
-          <button className="btn small primary" onClick={async () => {
-            await updateJourneySettings(j.id, { treeArt: { ...committed, placement: 'hero' } });
-            toast(t('Đã áp dụng bố cục mới. Có thể chọn lại “Nền toàn chuyến đi” bất cứ lúc nào.'), 'ok');
-          }}>{t('Áp dụng bố cục mới')}</button>
-        </div>
-      )}
+      {/* V1.4.7: three presets. Nothing changes until the user looks at the result on the real Trip Home and taps Lưu. */}
+      {!draft && <div className="tree-presets" data-testid="tree-presets">
+        {([
+          ['hero', t('Christmas Hero'), t('Cây trong phần đầu Trang chủ, tiêu đề có vùng riêng, cuộn cùng Hero rồi chuyển dần sang nền emerald.')],
+          ['fixed', t('Nền Giáng sinh cố định'), t('Cây đứng yên ở Trang chủ khi cuộn, mờ dần sau nội dung để chữ dễ đọc.')],
+          ['journey', t('Nền xuyên suốt chuyến đi'), t('Cây hiện mờ trên mọi màn hình của chuyến đi; ẩn ở giấy tờ, QR và thẻ nhập cảnh.')],
+        ] as const).map(([placement, title, desc]) => {
+          const active = (committed.placement ?? 'hero') === placement;
+          return <div key={placement} className={`tree-preset ${active ? 'on' : ''}`} data-preset={placement}>
+            <div className="grow"><p className="tree-preset-title">{title}{active && <span className="tree-preset-badge">{t('Đang dùng')}</span>}</p><p className="xsmall muted">{desc}</p></div>
+            {!active && <button className="btn small" data-testid={`tree-preset-${placement}`} onClick={() => { startTreePreview(j.id, { ...committed, placement }); go(`/j/${j.id}`); }}>{t('Xem thử')}</button>}
+          </div>;
+        })}
+      </div>}
       {!draft ? <button className="btn small" onClick={() => { setHistory([]); setDraft(committed); }}><LuPenLine size={16} /> {t('edit')}</button> : <>
         <div className="seg tree-view-seg" role="group" aria-label={t('Khung xem trước')}>
           <button className={view === 'screen' ? 'on' : ''} aria-pressed={view === 'screen'} onClick={() => setView('screen')}>{t('Mô phỏng màn hình')}</button>
@@ -429,7 +435,7 @@ function TreePlacement() {
           <option value="journey">{t('Nền cố định toàn chuyến đi')}</option>
           <option value="home">{t('Cuộn cùng nội dung')}</option>
           <option value="none">{t('Ẩn artwork')}</option>
-          {draft.placement === 'fixed' || committed.placement === 'fixed' ? <option value="fixed">{t('Cố định ở trang chủ')}</option> : null}
+          <option value="fixed">{t('Cố định ở trang chủ')}</option>
         </select></Field>
         <Field label={t('Thứ tự hiển thị')}><select value={draft.layer ?? 'back'} onChange={(e: any) => update({ layer: e.target.value })}>
           <option value="back">{t('Sau hiệu ứng')}</option><option value="front">{t('Trước hiệu ứng')}</option>
@@ -446,9 +452,11 @@ function TreePlacement() {
           <button className="btn small" onClick={image}>{t('Nhập ảnh của bạn')}</button>
           <button className="btn small ghost" onClick={() => { push(draft); setDraft({}); }}>{t('Đặt lại')}</button>
           <button className="btn small ghost" disabled={!history.length} onClick={() => { setDraft(history[history.length - 1]); setHistory(history.slice(0, -1)); }}>{t('Hoàn tác')}</button>
-          <button className="btn small ghost" onClick={() => setDraft(null)}>{t('cancel')}</button>
+          <button className="btn small ghost" onClick={() => { endTreePreview(); setDraft(null); }}>{t('cancel')}</button>
+          <button className="btn small" data-testid="tree-live-preview" onClick={() => { startTreePreview(j.id, draft); go(`/j/${j.id}`); }}>{t('Xem thử trên Trang chủ')}</button>
           <button className="btn small primary" onClick={async () => {
             await updateJourneySettings(j.id, { treeArt: draft });
+            endTreePreview();
             setDraft(null);
             toast(t('Đã lưu cây thông.'), 'ok');
           }}>{t('save')}</button>

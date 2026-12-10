@@ -63,7 +63,7 @@ try {
       underStatus: probes.filter(el => el && root.contains(el) && !el.closest('.toasts, .update-banner')).map(el => el.className || el.tagName),
     };
   });
-  assert.equal(shell.top, 59);
+  assert.equal(shell.top, 59 + 8); // V1.4.7: clear 8px band under the status bar
   assert.equal(shell.overflow, 'auto');
   assert.ok(shell.scrolled > 400, 'content scrolls inside #root');
   assert.equal(shell.windowScrolls, false, 'the window itself never scrolls');
@@ -114,7 +114,7 @@ try {
   assert.ok(stickers.every(x => x.ok && x.w > 300), 'stickers decoded');
   await route(page, trip + '/appearance');
   const tree = page.getByTestId('tree-placement');
-  await tree.getByRole('button').first().click();
+  await tree.locator('button').filter({ hasNotText: 'Xem thử' }).first().click(); // V1.4.7: preset buttons come first
   await tree.getByRole('radio', { name: /Tree of Wanderlust/ }).click();
   await tree.locator('select').first().selectOption('hero');
   await tree.getByRole('button', { name: 'Lưu', exact: true }).click();

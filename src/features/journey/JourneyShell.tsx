@@ -1,9 +1,11 @@
 import { createPortal } from 'react-dom';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { LuHouse, LuBookOpen, LuMap, LuCamera, LuWallet } from 'react-icons/lu';
-import type { Activity, Day, Journey, Place } from '../../db/schema';
+import type { Activity, Day, Journey, Place, TreeDesign } from '../../db/schema';
+import { updateJourneySettings } from '../../db/repo';
+import { endTreePreview, useTreePreview } from '../../lib/treePreview';
 import * as db from '../../db/idb';
-import { go, useLive } from '../../ui/core';
+import { go, useLive, useToast } from '../../ui/core';
 import { DesignButton, DesignEditControl, DesignEditMode, useComponentDesign } from '../../ui/design';
 import { EditToolbar } from './EditToolbar';
 import { ArtIcon, JourneyArtwork } from '../../ui/art';
@@ -57,6 +59,21 @@ function useHeroFade(active: boolean) {
     return () => { root.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame); html.style.setProperty('--hero-fade', '0'); };
   }, [active]);
 }
+/** Floating bar shown while the edited tree is previewed on the real pages. */
+function TreePreviewBar({ journeyId, design }: { journeyId: string; design: TreeDesign }) {
+  const toast = useToast();
+  return createPortal(<div className="tree-preview-bar" role="region" aria-label={t('Đang xem thử cây thông')} data-testid="tree-preview-bar">
+    <span className="grow small">{t('Đang xem thử cây thông — cuộn để kiểm tra')}</span>
+    <button className="btn small ghost" onClick={() => { go(`/j/${journeyId}/appearance`); }}>{t('Chỉnh tiếp')}</button>
+    <button className="btn small ghost" onClick={() => { endTreePreview(); toast(t('Đã hủy, giữ nguyên thiết kế đã lưu.')); }}>{t('Hủy')}</button>
+    <button className="btn small primary" data-testid="tree-preview-save" onClick={async () => {
+      await updateJourneySettings(journeyId, { treeArt: design });
+      endTreePreview();
+      toast(t('Đã lưu cây thông.'), 'ok');
+    }}>{t('Lưu')}</button>
+  </div>, document.body);
+}
+
 export const bgLevel = (tab: string) => (PLAIN_TABS.includes(tab) ? 'plain' : SOFT_TABS.includes(tab) ? 'soft' : 'full');
 
 export function JourneyShell({ id, tab, children }: { id: string; tab: string; children: (d: JourneyData) => ReactNode }) {
@@ -66,6 +83,7 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
   const [clean, setClean] = useState(false);
   const setEditing = (on: boolean) => { setEditingState(on); setClean(false); };
   useHeroFade(tab === "" && loaded);
+  const treePreview = useTreePreview(id);
   if (!loaded) return <div className="page center muted">{t('Đang mở nhật ký…')}</div>;
   if (err) return <div className="page"><p className="error">{t('Lỗi bộ nhớ:')}{' '}{err}</p></div>;
   let data = saved;
@@ -81,6 +99,7 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
     const theme = seasonalTheme(month, data.journey.settings.seasonal.hemisphere);
     data = { ...data, journey: { ...data.journey, settings: { ...data.journey.settings, theme } } };
   }
+  if (treePreview) data = { ...data, journey: { ...data.journey, settings: { ...data.journey.settings, treeArt: treePreview } } };
   const tk = tokensFor(data.journey);
   const s = data.journey.settings;
   // per-page background; Home may rotate by day
@@ -107,6 +126,7 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
           {(s.seasonal || s.theme !== 'christmas-emerald') && tab !== 'wallet' && bgLevel(tab) !== 'plain' && s.decorations && !reduced && s.animations === 'full' && <SeasonalSky settings={s} economy={gs.performanceMode} tab={tab} />}
           {s.treeArt?.layer === 'front' && treeLayer}
         </div>, document.body)}
+        {treePreview && <TreePreviewBar journeyId={id} design={treePreview} />}
         <div className="journey-content">
           <JourneyMiniPlayer journeyId={id} hide={tab === 'music' || tab === 'wallet' || tab === 'travel-doc'} />
           {children(data)}

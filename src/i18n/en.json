@@ -1482,5 +1482,19 @@
   "Tắt nhạc lúc": "Music stops at",
   "Âm thanh nền": "Ambience",
   "Đổi tên danh sách phát": "Rename playlist",
-  "Ẩn trình phát (nhạc vẫn phát)": "Hide player (music keeps playing)"
+  "Ẩn trình phát (nhạc vẫn phát)": "Hide player (music keeps playing)",
+  "Christmas Hero": "Christmas Hero",
+  "Chỉnh tiếp": "Keep editing",
+  "Cây hiện mờ trên mọi màn hình của chuyến đi; ẩn ở giấy tờ, QR và thẻ nhập cảnh.": "The tree appears softly on every screen of the trip; hidden on documents, QR and the entry card.",
+  "Cây trong phần đầu Trang chủ, tiêu đề có vùng riêng, cuộn cùng Hero rồi chuyển dần sang nền emerald.": "The tree sits in the Trip Home header with its own space for the title, scrolls with it and fades into emerald.",
+  "Cây đứng yên ở Trang chủ khi cuộn, mờ dần sau nội dung để chữ dễ đọc.": "The tree stays still on Trip Home while you scroll and fades behind the content so text stays readable.",
+  "Nền Giáng sinh cố định": "Fixed Christmas background",
+  "Nền xuyên suốt chuyến đi": "Immersive journey background",
+  "Thông số hiển thị (để kiểm tra lỗi giao diện)": "Display measurements (for layout troubleshooting)",
+  "Xem thử": "Preview",
+  "Xem thử trên Trang chủ": "Preview on Trip Home",
+  "Đang xem thử cây thông": "Previewing the Christmas tree",
+  "Đang xem thử cây thông — cuộn để kiểm tra": "Previewing the tree — scroll to check",
+  "Đo lại": "Measure again",
+  "Đã hủy, giữ nguyên thiết kế đã lưu.": "Cancelled; the saved design is unchanged."
 }

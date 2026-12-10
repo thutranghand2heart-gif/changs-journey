@@ -66,7 +66,7 @@ try {
     return { rootTop: root.top, rootBottom: root.bottom, navBottom: nav.bottom, navTop: nav.top, H: innerHeight };
   });
   let g = await shell();
-  assert.ok(Math.abs(g.rootTop - 59) < 1, `scroller top ${g.rootTop}`);
+  assert.ok(Math.abs(g.rootTop - 67) < 1, `scroller top ${g.rootTop}`);
   assert.ok(Math.abs(g.rootBottom - g.H) < 1, 'scroller reaches the bottom edge');
   assert.ok(g.H - g.navBottom <= 34 + 8, `tab bar floats ${g.H - g.navBottom}px above the edge`);
   await page.evaluate(() => document.documentElement.style.setProperty('--vp-gap', '62px'));
