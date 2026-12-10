@@ -148,6 +148,8 @@ try {
     || (document.querySelector('.music-list-name')?.textContent ?? '').includes('我的音乐'), null, { timeout: 15000 });
   await route(page, '/settings');
   await page.locator('[data-lang="vi"]').first().click();
+  await page.waitForTimeout(400);
+  await page.reload(); // WebKit (desktop) can keep the Settings view after a same-document goto that follows a language switch
   ok('Music Studio: sections, tidy titles, rename via menu, real duration, default playlist translated (我的音乐), mini player above the tab bar, hide ≠ stop');
 
   // 4 · Advent paper card · 5 · one live sleigh · 6 · compact entry-card toolbar · 7 · Design Studio groups
@@ -212,6 +214,8 @@ try {
     for (const lang of langs[width] ?? ['vi']) {
       await route(p, '/settings');
       await p.locator(`[data-lang="${lang}"]`).first().click();
+      await p.waitForTimeout(300);
+      await p.reload();
       for (const s of screens) {
         await route(p, trip + s);
         await p.waitForTimeout(450);
