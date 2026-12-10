@@ -17,7 +17,8 @@ const SHOTS = process.env.VISUAL_OUTPUT;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let steps = 0;
 const ok = message => { steps++; console.log('✔ ' + message); };
-const route = (page, hash) => page.goto(new URL('#' + hash, origin).href);
+// WebKit sometimes keeps the old view after a same-document goto; nudge the router with a hashchange event
+const route = async (page, hash) => { await page.goto(new URL('#' + hash, origin).href); await page.evaluate(() => dispatchEvent(new HashChangeEvent('hashchange'))); };
 
 async function open(width, height = 852, extra = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'vi-VN', ...extra });
