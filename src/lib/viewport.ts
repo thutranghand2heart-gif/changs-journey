@@ -7,7 +7,7 @@
  * height while the fixed containing block was still short, so the gap read as 0 and nothing moved.
  *
  * Here the containing block is measured directly: a zero-height `position: fixed; bottom: 0` probe reports where
- * fixed layers really end. The difference to the physical screen is the strip the shell must cover.
+ * fixed layers really end. The difference to the physical screen is diagnostic only. Do not move controls into this potentially clipped strip.
  */
 export interface ViewportSample {
   standalone: boolean;

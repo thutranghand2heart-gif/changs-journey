@@ -14,21 +14,35 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) setT
 if (document.body) syncViewport(); else addEventListener('DOMContentLoaded', syncViewport);
 setTimeout(syncViewport, 400);
 
-// iOS keyboard: keep bottom sheets glued to the visible area (above the keyboard) instead of leaving a dark gap.
+// Keep controls inside the *actual* visible part of the fixed containing block.
+// Do not extend the sheet or the dock into a strip reported by screen.height.
 const vv = window.visualViewport;
 if (vv) {
   const sync = () => {
     const r = document.documentElement;
-    const gap = parseFloat(r.style.getPropertyValue('--vp-gap')) || 0;
-    const physical = Math.max(screen.height, screen.width);
-    // extend sheets into the measured strip only when the keyboard is closed and the result still fits the screen
-    const extra = gap > 0 && innerHeight - vv.height <= 120 && vv.height + gap <= physical + 1 ? gap : 0;
-    r.style.setProperty('--vvh', `${vv.height + extra}px`);
-    r.style.setProperty('--vvt', `${vv.offsetTop}px`);
-    r.classList.toggle('kb-open', innerHeight - vv.height > 120);
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:fixed;left:0;bottom:0;width:1px;height:0;visibility:hidden;pointer-events:none';
+    document.body.appendChild(probe);
+    const fixedBottom = probe.getBoundingClientRect().bottom;
+    probe.remove();
+    const zoomed = Math.abs(vv.scale - 1) > .02;
+    const top = zoomed ? 0 : Math.max(0, vv.offsetTop);
+    const bottom = zoomed ? fixedBottom : Math.min(fixedBottom, vv.offsetTop + vv.height);
+    const cut = Math.max(0, fixedBottom - bottom);
+    r.style.setProperty('--visual-cut', `${cut}px`);
+    r.style.setProperty('--visual-top', `${top}px`);
+    r.style.setProperty('--vvh', `${Math.max(0, bottom - top)}px`);
+    r.style.setProperty('--vvt', `${top}px`);
+    const focused = document.activeElement;
+    const editing = focused instanceof HTMLElement && (focused.matches('input,textarea,[contenteditable="true"]'));
+    r.classList.toggle('kb-open', !zoomed && editing && innerHeight - vv.height > 120);
   };
   vv.addEventListener('resize', sync);
   vv.addEventListener('scroll', sync);
+  addEventListener('resize', sync);
+  addEventListener('pageshow', sync);
+  document.addEventListener('focusin', sync);
+  document.addEventListener('focusout', () => setTimeout(sync, 60));
   sync();
 }
 

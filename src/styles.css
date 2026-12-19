@@ -914,8 +914,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .journey-root .sleigh-preview { background: var(--modal-surface); border-color: var(--card-border); color: var(--text); }
 .journey-root .rail-mark.start, .journey-root .rail-knob { background: var(--accent); box-shadow: var(--glow); }
 .journey-root .rail-mark.end { color: var(--accent); text-shadow: none; }
-.journey-root .tabbar { background: var(--nav-surface); border-color: var(--card-border); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--shadow); }
-.journey-root .tabbar button.on { color: var(--text); background: var(--nav-active); box-shadow: inset 0 0 0 1px var(--card-border); }
+:is(.journey-root, .journey-dock) .tabbar { background: var(--nav-surface); border-color: var(--card-border); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--shadow); }
+:is(.journey-root, .journey-dock) .tabbar button.on { color: var(--text); background: var(--nav-active); box-shadow: inset 0 0 0 1px var(--card-border); }
 .btn.primary, .seg button.on { background: var(--button-fill); color: var(--button-ink); }
 .sheet { background: var(--modal-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .journey-root .icon-btn.glass, .journey-root .lang-btn.glass { background: var(--glass); border-color: var(--card-border); -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -1003,7 +1003,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 
 /* 2 · Bottom navigation: readable surface + a fade under it, so text behind never reads through. */
-.journey-root .tabbar, .journey-root .edit-toolbar { background: color-mix(in srgb, var(--bg-deep, #061814) 90%, var(--bg, #103B31)); }
+:is(.journey-root, .journey-dock) .tabbar, :is(.journey-root, .journey-dock) .edit-toolbar { background: color-mix(in srgb, var(--bg-deep, #061814) 90%, var(--bg, #103B31)); }
 .journey-root::after { content: ''; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--safe-b) + 96px); z-index: 899; pointer-events: none;
   background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--bg-deep, #061814) 88%, transparent) 55%); }
 .journey-root .page, .journey-root .jhome-inner { padding-bottom: calc(var(--safe-b) + 128px) !important; }
@@ -1295,13 +1295,7 @@ body.no-scroll .flight-stage, body.no-scroll .flight-stop { visibility: hidden; 
   --vp-gap: 0px; --nav-bottom: calc(max(var(--safe-b), 6px) + 6px); --mini-h: 54px;
 }
 
-/* App shell: System safe area top → content scroller → bottom navigation → system safe area bottom.
-   --vp-gap (main.tsx) is the strip iOS standalone sometimes leaves below the layout viewport (WebKit 237961, video
-   10/12: empty band under the tab bar). Full-height fixed layers extend into it, bottom bars move down by it. */
-#root { bottom: calc(-1 * var(--vp-gap)) !important; }
-.journey-backdrop, .flight-layer { bottom: calc(-1 * var(--vp-gap)) !important; }
-.snow-canvas { height: calc(100dvh + var(--vp-gap)) !important; }
-.tabbar, .edit-toolbar, .flight-stop, .update-banner, .journey-root::after, .design-mode-toggle { margin-bottom: calc(-1 * var(--vp-gap)); }
+/* The measured gap is diagnostic only. Interactive layers must not extend beyond the fixed containing block. */
 .tabbar, .edit-toolbar { bottom: var(--nav-bottom) !important; }
 .journey-root::after { height: calc(var(--safe-b) + var(--tabbar-h) + 24px) !important; }
 
@@ -1355,7 +1349,7 @@ body.no-scroll .flight-stage, body.no-scroll .flight-stop { visibility: hidden; 
 .music-amb-name { margin: 0; overflow-wrap: anywhere; font-weight: 600; }
 .music-timer-left { margin: 0; font-size: var(--fs-group); color: var(--accent); font-variant-numeric: tabular-nums; }
 /* Mini player: one compact bar just above the tab bar */
-.music-mini { position: fixed !important; z-index: var(--z-mini); left: 50%; transform: translateX(-50%); top: auto !important; margin: 0 0 calc(-1 * var(--vp-gap)) 0 !important;
+.music-mini { position: fixed !important; z-index: var(--z-mini); left: 50%; transform: translateX(-50%); top: auto !important; margin: 0 !important;
   bottom: calc(var(--nav-bottom) + var(--tabbar-h) + 8px); width: min(440px, calc(100vw - 24px)); height: var(--mini-h); display: flex; align-items: center; gap: 2px;
   padding: 5px 4px 5px 5px; border-radius: var(--r-m); border: 1px solid var(--border-soft); background: color-mix(in srgb, var(--bg-deep, #061814) 88%, transparent);
   -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: var(--shadow-2); }
@@ -1407,8 +1401,8 @@ html, body { background: var(--c-forest) !important; }   /* any uncovered strip 
 .journey-backdrop .tree-stage, .jhome > .tree-stage:not(.tree-home) {
   top: calc(var(--sys-t) + 56px) !important; bottom: calc(var(--nav-bottom) + var(--tabbar-h) + 12px) !important; height: auto !important;
   -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 82%, transparent) !important; mask-image: linear-gradient(to bottom, #000 0, #000 82%, transparent) !important; }
-/* the home-only fixed stage lives in the (possibly short) fixed containing block; the backdrop is already extended */
-.jhome > .tree-stage:not(.tree-home) { bottom: calc(var(--nav-bottom) + var(--tabbar-h) + 12px - var(--vp-gap)) !important; }
+/* Home-only stage uses the same safe bottom edge as the backdrop. */
+.jhome > .tree-stage:not(.tree-home) { bottom: calc(var(--nav-bottom) + var(--tabbar-h) + 12px) !important; }
 .journey-backdrop .tree-stage .tree-art.tree-official, .jhome > .tree-stage .tree-art.tree-official { height: 100% !important; width: auto !important; max-width: 100%; aspect-ratio: 1003 / 1568; }
 .tree-art.tree-official { position: relative; isolation: isolate; }
 .tree-art.tree-official::before { content: ''; position: absolute; inset: -14% -18% -6%; z-index: -1; pointer-events: none;
@@ -1460,3 +1454,70 @@ html, body { background: var(--c-forest) !important; }   /* any uncovered strip 
 .trip-starts { margin: 0 0 4px; font-size: 1.2rem; color: var(--accent); }
 /* CJK: no wide tracking on Chinese text */
 :lang(zh-CN) .display, :lang(zh-CN) .tree-preset-title, :lang(zh-CN) .music-list-name, :lang(zh-CN) .advent-card-kicker { letter-spacing: .02em !important; }
+
+/* V1.4.9 — viewport safety: root scrolls in a bounded rectangle; dock is a sibling, not
+   inside a scrolling/compositing layer. A short iOS fixed containing block is NOT
+   permission to move interactive content outside it. --vp-gap is diagnostic only. */
+:root {
+  --dock-height: 70px;
+  --dock-space: calc(var(--nav-bottom) + var(--dock-height) + 8px);
+  --visual-cut: 0px;
+  --visual-top: 0px;
+}
+@media screen {
+  #root {
+    top: max(calc(var(--sys-t) + 8px), var(--visual-top)) !important;
+    bottom: calc(var(--visual-cut) + var(--safe-b)) !important;
+    overflow: auto; overflow-x: hidden;
+    overscroll-behavior: contain; isolation: isolate;
+  }
+  #root:has(.journey-root) { bottom: calc(var(--visual-cut) + var(--dock-space)) !important; }
+  body.has-mini #root:has(.journey-root) {
+    bottom: calc(var(--visual-cut) + var(--dock-space) + var(--mini-h) + 8px) !important;
+  }
+  #root .journey-root .page, #root .jhome-inner,
+  body.has-mini #root .journey-root .page, body.has-mini #root .jhome-inner {
+    padding-bottom: 20px !important;
+  }
+  .journey-root::after { display: none !important; }
+  .journey-dock {
+    position: fixed; inset: 0; z-index: var(--z-nav);
+    pointer-events: none; color: var(--text); font-family: var(--ui);
+  }
+  .journey-dock .tabbar, .journey-dock .edit-toolbar, .journey-dock .music-mini {
+    position: absolute !important; pointer-events: auto; margin: 0 !important;
+    max-width: calc(100% - 24px - var(--safe-l) - var(--safe-r));
+  }
+  .journey-dock .tabbar, .journey-dock .edit-toolbar {
+    height: var(--dock-height); bottom: calc(var(--nav-bottom) + var(--visual-cut)) !important;
+    padding: 4px; align-items: stretch; gap: 2px;
+  }
+  .journey-dock .music-mini {
+    bottom: calc(var(--nav-bottom) + var(--visual-cut) + var(--dock-height) + 8px) !important;
+  }
+  .journey-dock .tabbar button { min-width: 0; flex: 1 1 0; padding: 3px 1px; overflow: hidden; }
+  .journey-dock .tabbar button > :first-child { flex: 0 1 auto; max-height: 36px; max-width: 100%; overflow: hidden; }
+  .journey-dock .tabbar .design-visual img, .journey-dock .tabbar .art-icon { max-height: 36px; object-fit: contain; }
+  .journey-dock .tabbar button > span:last-child {
+    display: block; min-height: 14px; font-size: 11px; line-height: 1.15;
+    white-space: normal; overflow-wrap: anywhere; text-align: center;
+    max-height: 26px; overflow: hidden;
+  }
+  .journey-dock .edit-tool { min-width: 0; min-height: 44px; }
+  body.no-scroll .journey-dock { visibility: hidden; }
+  .kb-open #root:has(.journey-root), .kb-open body.has-mini #root:has(.journey-root) {
+    bottom: calc(var(--visual-cut) + 8px) !important;
+  }
+  .kb-open .journey-dock { visibility: hidden; }
+  .sheet-backdrop { max-height: calc(100% - var(--visual-top)); }
+  .sheet { max-height: max(0px, calc(var(--vvh, 100dvh) - var(--sys-t) - 12px)); }
+  .kb-open .sheet { max-height: max(0px, calc(var(--vvh, 100dvh) - 12px)); }
+  @media (orientation: landscape) and (max-height: 500px) {
+    :root { --dock-height: 54px; }
+    .journey-dock .tabbar button > :first-child { max-height: 24px; }
+  }
+}
+@media print {
+  #root { position: static !important; overflow: visible !important; }
+  .journey-dock { display: none !important; }
+}

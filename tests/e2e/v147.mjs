@@ -2,7 +2,7 @@
 // 1. Shell geometry with safe areas 0 and non-zero: the scroller starts below the status band with a clear gap,
 //    nothing from the scroller is hit inside that band at top/middle/end/fast-scroll on every main screen, the tab bar
 //    hugs the bottom, the last content clears it (also with the mini player), sheets stay inside the safe area.
-// 2. Short fixed containing block (WebKit 237961): emulated by --vp-gap, the shell covers the strip.
+// 2. Short fixed containing block: no controls may move beyond the actual viewport.
 // 3. Three tree presets applied only through the live preview on the real Trip Home (Hủy restores, Lưu persists),
 //    "Chỉnh tiếp" resumes the same draft; star below the status band, artwork never stretched.
 // 4. Display diagnostics readout. Synthetic demo data only; desktop engines, not Safari PWA on an iPhone.
@@ -103,16 +103,44 @@ try {
     ok(`Shell ${label}: scroller starts ${insets[0] + 8}px, no content in the status band (12 screens × top/middle/end/fast), tab bar on the bottom safe area, end of page clear, sheet inside the safe area`);
   }
 
-  // 2 · short fixed containing block (WebKit 237961) — emulated: the shell covers the strip, nothing floats
-  {
-    const { ctx, page } = await open(393, 852, [59, 34]);
+  // 2 · A short fixed containing block must never send controls outside the usable viewport.
+  for (const [width, height] of [[320, 568], [393, 852], [440, 956]]) {
+    const { ctx, page } = await open(width, height, [59, 34]);
     await importDemo(page);
-    const before = await page.evaluate(() => ({ root: document.getElementById('root').getBoundingClientRect().bottom, nav: document.querySelector('.tabbar').getBoundingClientRect().bottom }));
-    await page.evaluate(() => document.documentElement.style.setProperty('--vp-gap', '63px'));
-    const after = await page.evaluate(() => ({ root: document.getElementById('root').getBoundingClientRect().bottom, nav: document.querySelector('.tabbar').getBoundingClientRect().bottom, back: document.querySelector('.journey-backdrop').getBoundingClientRect().bottom }));
-    assert.ok(Math.abs(after.root - before.root - 63) < 1 && Math.abs(after.nav - before.nav - 63) < 1 && Math.abs(after.back - 852 - 63) < 1, JSON.stringify({ before, after }));
+    for (const h of [height, height - 63]) {
+      await page.setViewportSize({ width, height: h });
+      await page.evaluate(() => document.documentElement.style.setProperty('--vp-gap', '63px'));
+      for (const tab of ['', '/checklist', '/music', '/travel-doc']) {
+        await route(page, trip + tab);
+        await page.locator('.tabbar').waitFor();
+        await page.waitForTimeout(150);
+        const geometry = await page.evaluate(() => {
+          const root = document.getElementById('root');
+          root.scrollTop = root.scrollHeight;
+          const nav = document.querySelector('.tabbar');
+          const n = nav.getBoundingClientRect();
+          const sc = root.getBoundingClientRect();
+          const buttons = [...nav.querySelectorAll('button')];
+          const bad = buttons.flatMap(button => {
+            const b = button.getBoundingClientRect();
+            const label = button.querySelector(':scope > span:last-child');
+            const l = label?.getBoundingClientRect();
+            const hit = document.elementFromPoint((b.left+b.right)/2, (b.top+b.bottom)/2);
+            return b.top < n.top || b.bottom > n.bottom + 1 || b.width < 44 ||
+              b.bottom > innerHeight - 34 || !button.contains(hit) || !l ||
+              l.height < 10 || l.bottom > n.bottom || getComputedStyle(label).display === 'none' ? [button.textContent] : [];
+          });
+          return { top: sc.top, bottom: sc.bottom, navTop: n.top, navBottom: n.bottom, H: innerHeight,
+            count: buttons.length, bad, outsideHits: [sc.top - 2, sc.bottom + 2].map(y => root.contains(document.elementFromPoint(innerWidth / 2, y))) };
+        });
+        assert.equal(geometry.count, 5);
+        assert.ok(geometry.top >= 67 - 1 && geometry.bottom <= geometry.navTop - 7 &&
+          geometry.navBottom <= geometry.H - 34 && geometry.bad.length === 0 &&
+          !geometry.outsideHits.some(Boolean), JSON.stringify({ width, h, tab, geometry }));
+      }
+    }
     await ctx.close();
-    ok('Short fixed containing block: scroller, backdrop and tab bar all move into the measured strip');
+    ok(`Dock and content stay inside usable viewport: ${width}px, full and shortened viewport; all five labels visible and hit-testable`);
   }
 
   // 3 · tree presets via live preview on the real Trip Home

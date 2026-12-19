@@ -128,12 +128,14 @@ export function JourneyShell({ id, tab, children }: { id: string; tab: string; c
         </div>, document.body)}
         {treePreview && <TreePreviewBar journeyId={id} design={treePreview} />}
         <div className="journey-content">
-          <JourneyMiniPlayer journeyId={id} hide={tab === 'music' || tab === 'wallet' || tab === 'travel-doc'} />
           {children(data)}
         </div>
-        {editing && data.journey.shareMode !== 'view'
-          ? <EditToolbar journeyId={id} />
-          : <TabBar id={id} tab={tab} xmas={data.journey.settings.theme === 'christmas-emerald'} />}
+        {createPortal(<div className={`journey-dock theme-${s.theme} font-${s.fontStyle}`} style={themeStyle(tk, s.fontStyle)}>
+          <JourneyMiniPlayer journeyId={id} hide={tab === 'music' || tab === 'wallet' || tab === 'travel-doc'} />
+          {editing && data.journey.shareMode !== 'view'
+            ? <EditToolbar journeyId={id} />
+            : <TabBar id={id} tab={tab} xmas={s.theme === 'christmas-emerald'} />}
+        </div>, document.body)}
       </div>
       </JourneyArtwork.Provider>
       </DesignEditMode.Provider>

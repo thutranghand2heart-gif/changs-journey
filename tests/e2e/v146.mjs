@@ -67,12 +67,12 @@ try {
   });
   let g = await shell();
   assert.ok(Math.abs(g.rootTop - 67) < 1, `scroller top ${g.rootTop}`);
-  assert.ok(Math.abs(g.rootBottom - g.H) < 1, 'scroller reaches the bottom edge');
+  assert.ok(g.rootBottom <= g.navTop - 7, 'scroller ends before the navigation');
   assert.ok(g.H - g.navBottom <= 34 + 8, `tab bar floats ${g.H - g.navBottom}px above the edge`);
   await page.evaluate(() => document.documentElement.style.setProperty('--vp-gap', '62px'));
   const gapped = await shell();
-  assert.ok(Math.abs(gapped.rootBottom - (g.H + 62)) < 1, 'scroller extends into the standalone strip');
-  assert.ok(Math.abs(gapped.navBottom - (g.navBottom + 62)) < 1, 'tab bar moves down by the standalone strip');
+  assert.ok(Math.abs(gapped.rootBottom - g.rootBottom) < 1, 'diagnostic strip does not move the scroller');
+  assert.ok(Math.abs(gapped.navBottom - g.navBottom) < 1, 'diagnostic strip does not move the tab bar');
   await page.evaluate(() => document.documentElement.style.setProperty('--vp-gap', '0px'));
   for (const hash of [trip, trip + '/journey', trip + '/wallet', trip + '/magic', trip + '/checklist', trip + '/music', trip + '/appearance']) {
     await route(page, hash);
@@ -89,7 +89,7 @@ try {
     assert.ok(end.last <= end.nav + 1, `${hash}: last content (${Math.round(end.last)}) under the tab bar (${Math.round(end.nav)})`);
     assert.ok(end.sw <= end.cw + 1, `${hash}: horizontal overflow`);
   }
-  ok('App shell: scroller 59 px → bottom edge, tab bar on the safe area, standalone strip absorbed, last content clears the tab bar on 7 screens');
+  ok('App shell: scroller ends above the dock, tab bar on the safe area, measured strip is diagnostic, last content clears the tab bar on 7 screens');
 
   // 2 · Hero fade: the backdrop artwork melts away as the Hero scrolls off
   await route(page, trip);
