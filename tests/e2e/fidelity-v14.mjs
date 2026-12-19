@@ -128,7 +128,7 @@ try {
     await route(b, '/share-import');
     await attach(b, b.getByRole('button',{name:'Chọn tệp'}), await download.path());
     await b.getByRole('button',{name:'Xem trước',exact:true}).click();
-    await b.getByRole('button',{name:'Nhập thành bản sao'}).click();
+    await b.getByRole('button',{name:'Bắt đầu hành trình'}).click();
     await b.locator('.jhome').waitFor();
     const trip = new URL(b.url()).hash.slice(1);
     assert.notEqual(trip, start);

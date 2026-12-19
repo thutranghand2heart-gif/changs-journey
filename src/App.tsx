@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getSettings, DEFAULT_SETTINGS } from './db/repo';
+import { getSettings, saveSettings, DEFAULT_SETTINGS } from './db/repo';
 import { onChange } from './db/idb';
 import type { GlobalSettings, Journey } from './db/schema';
 import { AppCtx } from './ui/app-context';
@@ -22,7 +22,7 @@ import { VaultPage } from './features/global/Vault';
 import { BackupPage } from './features/global/Backup';
 import { OfflinePage } from './features/global/Offline';
 import { ImportJourneyPage } from './features/global/ImportJourney';
-import { ShareExport, ShareImport, SharedJourney } from './features/global/Share';
+import { ShareExport, ShareImport, SharedJourney, ShareWelcome } from './features/global/Share';
 import { JourneyShell } from './features/journey/JourneyShell';
 import { JourneyHome } from './features/journey/JourneyHome';
 import { JourneyTab } from './features/journey/JourneyTab';
@@ -49,7 +49,16 @@ export function App() {
 
   useEffect(() => {
     getSettings()
-      .then((s) => (setSettings(s), setReady(true)))
+      .then(async (s) => {
+        // Share link: ?lang=zh (or en/ko/vi) sets the interface language for a recipient, never over a language the
+        // person picked themselves. The parameter is then removed so it does not keep applying. No data in the URL.
+        const wanted = new URLSearchParams(location.search).get('lang');
+        if (wanted && ['vi', 'zh', 'en', 'ko'].includes(wanted)) {
+          if (s.languageSource !== 'user' && s.language !== wanted) s = await saveSettings({ language: wanted as GlobalSettings['language'], languageSource: 'link' });
+          history.replaceState(null, '', location.pathname + location.hash);
+        }
+        setSettings(s); setReady(true);
+      })
       .catch((e) => setFatal(String(e?.message ?? e)));
     const off = onChange(() => getSettings().then(setSettings).catch(() => {}));
     const mq = matchMedia('(prefers-reduced-motion: reduce)');
@@ -135,6 +144,8 @@ function Router() {
       return <OfflinePage />;
     case 'share-import':
       return <ShareImport />;
+    case 'welcome':
+      return <ShareWelcome />;
     case 'import':
       return <ImportJourneyPage />;
     case 'translate':

@@ -20,7 +20,7 @@ export function LanguageList({ onDone }: { onDone?: () => void }) {
           lang={l === 'zh' ? 'zh-CN' : l}
           data-lang={l}
           onClick={async () => {
-            await saveSettings({ language: l });
+            await saveSettings({ language: l, languageSource: 'user' });
             onDone?.();
           }}
         >

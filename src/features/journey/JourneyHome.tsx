@@ -124,7 +124,8 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
           {today.phase === 'after' && <p>{t('Chuyến đi đã khép lại. Những bước chân vẫn còn đây ✨')}</p>}
           {today.phase === 'during' && today.day && (
             <div>
-              <p className="muted small">{t('Hôm nay · Ngày')}{' '}{today.day.index} · {today.localTime} {' '}{t('(giờ địa phương)')}</p>
+              {today.day.index === 1 && j.destinations[0] && <p className="trip-starts display" data-testid="trip-starts">{t('Chuyến đi {0} bắt đầu hôm nay!', cityName(j.destinations[0], getLang()) ?? j.destinations[0])}</p>}
+              <p className="muted small">{t('Hôm nay · Ngày {0}', today.day.index)} · {today.localTime} {' '}{t('(giờ địa phương)')}</p>
               <h3 className="display"><Tx s="days" r={today.day} f="title" /></h3>
               {today.calm ? (
                 <p className="calm">{t('Một ngày của riêng bạn. Không có lịch, không có nhắc nhở. 🕯️')}</p>

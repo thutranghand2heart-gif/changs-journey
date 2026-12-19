@@ -407,6 +407,9 @@ export interface GlobalSettings {
   /** default Christmas Emerald tree when a trip has made no choice (V1.4.2): 'tree-wanderlust' or unset = collection tree */
   christmasTree?: string;
   language: 'vi' | 'zh' | 'en' | 'ko';
+  /** who chose the language: the person in the picker ('user') or a share link's ?lang= ('link'). A link never
+   * overrides a language the person picked themselves. */
+  languageSource?: 'user' | 'link';
   reducedMotion: 'system' | 'on' | 'off';
   performanceMode: boolean;
   homeBackground?: BackgroundSetting;

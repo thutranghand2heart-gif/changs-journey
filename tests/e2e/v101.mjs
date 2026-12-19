@@ -198,7 +198,7 @@ await step('U8 attached flight ticket opens offline after the update', async () 
 });
 
 // ───────── Languages
-const LANGS = { vi: 'Thêm chuyến đi', zh: '添加旅程', en: 'Add journey', ko: '여행 추가' };
+const LANGS = { vi: 'Thêm chuyến đi', zh: '添加旅行', en: 'Add journey', ko: '여행 추가' };
 const setLang = async (l) => {
   if (!(await page.getByTestId('lang-button').count())) await go(page.url().includes('/j/') ? '#/j/demo-journey' : '#/');
   await page.getByTestId('lang-button').first().click(); await page.locator(`[data-lang="${l}"]`).click(); await page.waitForTimeout(400); };

@@ -124,9 +124,9 @@ try {
   const sharePath = await download.path();
   await choose(receiver, receiver.getByRole('button', { name: 'Chọn tệp' }), sharePath);
   await receiver.getByRole('button', { name: 'Xem trước' }).click();
-  await receiver.getByRole('button', { name: 'Nhập thành bản sao' }).waitFor();
+  await receiver.getByRole('button', { name: 'Bắt đầu hành trình' }).waitFor();
   await shot('13-share-import', receiver);
-  await receiver.getByRole('button', { name: 'Nhập thành bản sao' }).click();
+  await receiver.getByRole('button', { name: 'Bắt đầu hành trình' }).click();
   await receiver.getByText('Chỉ xem', { exact: true }).waitFor();
   await shot('14-view-only', receiver);
   for (const [name, path] of [

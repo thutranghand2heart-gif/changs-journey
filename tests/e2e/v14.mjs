@@ -273,7 +273,7 @@ try {
   await route(q, origin, '/share-import');
   await choose(q, q.getByRole('button', { name: 'Chọn tệp' }), share);
   await q.getByRole('button', { name: 'Xem trước' }).click();
-  await q.getByRole('button', { name: 'Nhập thành bản sao' }).click();
+  await q.getByRole('button', { name: 'Bắt đầu hành trình' }).click();
   await q.getByRole('heading', { name: 'Winter Lights Demo' }).waitFor();
   const [copy] = await dbRows(q, 'journeys');
   [journey] = await dbRows(p, 'journeys');
@@ -303,8 +303,8 @@ try {
   await route(reopened, origin, '/share-import');
   await choose(reopened, reopened.getByRole('button', { name: 'Chọn tệp' }), editableFile);
   await reopened.getByRole('button', { name: 'Xem trước' }).click();
-  await reopened.getByText('Bản sao có thể sửa', { exact: true }).waitFor();
-  await reopened.getByRole('button', { name: 'Nhập thành bản sao' }).click();
+  await reopened.getByTestId('share-mode').filter({ hasText: 'Bản sao có thể sửa' }).waitFor(); // V1.4.8: explained mode notice
+  await reopened.getByRole('button', { name: 'Bắt đầu hành trình' }).click();
   await reopened.getByRole('button', { name: 'Chỉnh thiết kế', exact: true }).waitFor();
   const recipientTrips = await dbRows(reopened, 'journeys');
   assert.equal(recipientTrips.length, 2);
@@ -333,7 +333,7 @@ try {
   assert.equal((await dbRows(reopened, 'journeys')).length, 2);
   await reopened.getByLabel('Mật khẩu tệp chia sẻ (tùy chọn)').fill(secret);
   await reopened.getByRole('button', { name: 'Xem trước' }).click();
-  await reopened.getByRole('button', { name: 'Nhập thành bản sao' }).click();
+  await reopened.getByRole('button', { name: 'Bắt đầu hành trình' }).click();
   await reopened.getByText('Chỉ xem', { exact: true }).waitFor();
   await reopened.locator('.tabbar').getByRole('button', { name: 'Ví', exact: true }).click();
   // View Only Wallet uses the original Wallet layout, read-only

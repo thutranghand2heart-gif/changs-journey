@@ -12,10 +12,10 @@ const vi: Dict = {
   today: 'Hôm nay', settings: 'Cài đặt', archived: 'Đã lưu trữ', menu: 'Menu', documents: 'Giấy tờ', budget: 'Ngân sách', memories: 'Kỷ niệm',
 };
 const zh: Dict = {
-  appName: 'Những bước chân của Chang', subtitle: 'Every step has a story.', addJourney: '添加旅程', myJourneys: '我的旅程',
-  home: '首页', journey: '行程', map: '地图', pose: '姿势', wallet: '钱包', library: '功能库', search: '搜索',
+  appName: 'Chang 的旅行足迹', subtitle: '每一步，都有一个故事。', addJourney: '添加旅行', myJourneys: '旅行档案',
+  home: '首页', journey: '行程', map: '地图', pose: '拍照姿势', wallet: '旅行钱包', library: '功能库', search: '搜索',
   back: '返回', save: '保存', cancel: '取消', delete: '删除', edit: '编辑', close: '关闭', copy: '复制', copied: '已复制',
-  today: '今天', settings: '设置', archived: '已归档', menu: '菜单', documents: '证件', budget: '预算', memories: '回忆',
+  today: '今天', settings: '设置', archived: '已归档', menu: '菜单', documents: '旅行证件', budget: '预算', memories: '旅行回忆',
 };
 const en: Dict = {
   appName: 'Những bước chân của Chang', subtitle: 'Every step has a story.', addJourney: 'Add journey', myJourneys: 'My journeys',

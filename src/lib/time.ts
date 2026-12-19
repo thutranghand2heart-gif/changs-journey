@@ -1,5 +1,5 @@
 
-import { t, tr } from './i18n';
+import { getLang, t, tr } from './i18n';
 // Time helpers. Journey dates and activity times are stored as LOCAL wall-clock
 // strings plus an IANA zone, so they never shift when the phone's zone changes.
 
@@ -38,9 +38,14 @@ export function weekdayVi(date: string): string {
 }
 export function fmtDateVi(date: string): string {
   const [y, m, d] = date.split('-');
+  // Chinese and Korean readers expect year-month-day with their own markers (2026年12月20日 星期日)
+  if (getLang() === 'zh') return `${y}年${Number(m)}月${Number(d)}日 ${weekdayVi(date)}`;
+  if (getLang() === 'ko') return `${y}년 ${Number(m)}월 ${Number(d)}일 ${weekdayVi(date)}`;
   return `${weekdayVi(date)}, ${Number(d)}/${Number(m)}/${y}`;
 }
 export function fmtShort(date: string): string {
   const [, m, d] = date.split('-');
+  if (getLang() === 'zh') return `${Number(m)}月${Number(d)}日`;
+  if (getLang() === 'ko') return `${Number(m)}월 ${Number(d)}일`;
   return `${Number(d)}/${Number(m)}`;
 }
