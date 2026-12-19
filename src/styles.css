@@ -1510,7 +1510,7 @@ html, body { background: var(--c-forest) !important; }   /* any uncovered strip 
     max-height: 26px; overflow: hidden;
   }
   .journey-dock .edit-tool { min-width: 0; min-height: 44px; }
-  body.no-scroll .journey-dock { visibility: hidden; }
+  body.no-scroll .journey-dock, body:has(.opening) .journey-dock { visibility: hidden; }
   .kb-open #root:has(.journey-root), .kb-open body.has-mini #root:has(.journey-root) {
     bottom: calc(var(--visual-cut) + 8px) !important;
   }

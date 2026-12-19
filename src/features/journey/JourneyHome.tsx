@@ -33,6 +33,18 @@ import { CountdownSleigh, countdownProgress } from './CountdownSleigh';
 import { cityName } from '../../lib/cityNames';
 
 const seenOpening = new Set<string>();
+// Remember the intro across a document reload within the same tab/session.
+// Do not modify the traveller's setting or persist it in the trip/export.
+function hasSeenOpening(id: string) {
+  if (seenOpening.has(id)) return true;
+  try { return sessionStorage.getItem('chang-opening-seen:' + id) === '1'; }
+  catch { return false; }
+}
+function rememberOpening(id: string) {
+  seenOpening.add(id);
+  try { sessionStorage.setItem('chang-opening-seen:' + id, '1'); }
+  catch { /* storage may be unavailable; in-memory tracking still works */ }
+}
 const NUM_VI = ['', 'Một', 'Hai', 'Ba', 'Bốn', 'Năm', 'Sáu', 'Bảy', 'Tám', 'Chín', 'Mười'];
 const pagesTitle = (n: number) => (getLang() === 'vi' ? `${NUM_VI[n] ?? n} trang nhật ký` : t('{0} trang nhật ký', n));
 
@@ -51,14 +63,14 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
   const officialTree = resolveTree(s.treeArt ?? {}, s.theme, globalSettings?.christmasTree).official;
   const inHero = placement === 'hero' || (!placement && (!!treeArt || !!officialTree));
   const showTree = (isXmas || !!placement) && placement !== 'none';
-  const [opening, setOpening] = useState(() => !viewOnly && s.openingAnimation && !seenOpening.has(j.id) && !motionOff);
+  const [opening, setOpening] = useState(() => !viewOnly && s.openingAnimation && !hasSeenOpening(j.id) && !motionOff);
   const [ambienceOn, setAmbienceOn] = useState(isPlaying());
   useEffect(() => onAudio(setAmbienceOn), []);
   const musicOn = useMusicPlaying(j.id) || ambienceOn;
   const edit = useContext(DesignEditControl);
   useEffect(() => {
     if (!opening) return;
-    seenOpening.add(j.id);
+    rememberOpening(j.id);
     const tm = setTimeout(() => setOpening(false), 2700);
     return () => clearTimeout(tm);
   }, [opening]);
@@ -214,7 +226,7 @@ export function JourneyHome({ viewOnly = false }: { viewOnly?: boolean }) {
       </div>
 
       {opening && createPortal(
-        <div className={`opening ${motionOff ? 'still' : ''}`} role="dialog" aria-label={t('Mở đầu')}>
+        <div className={`opening ${motionOff ? 'still' : ''}`} role="dialog" aria-modal="true" aria-label={t('Mở đầu')}>
           <div className="opening-book">
             {isXmas ? <JourneyCover journey={j} /> : <div className="theme-deco static">{tk.deco}</div>}
           </div>

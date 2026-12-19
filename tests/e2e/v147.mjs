@@ -21,7 +21,11 @@ const VIDEO = process.env.VIDEO_OUTPUT;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 let steps = 0;
 const ok = message => { steps++; console.log('✔ ' + message); };
-const route = async (page, hash) => { await page.goto(new URL('#' + hash, origin).href); await page.evaluate(() => dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: location.href }))); };
+const route = async (page, hash) => {
+  const url = new URL('#' + hash, origin).href;
+  if (page.url() !== url) await page.goto(url);
+  await page.evaluate(() => dispatchEvent(new HashChangeEvent('hashchange', { oldURL: location.href, newURL: location.href })));
+};
 
 async function open(width, height, insets, video = false) {
   const ctx = await browser.newContext({ viewport: { width, height }, isMobile: true, hasTouch: true, locale: 'vi-VN', ...(video && VIDEO ? { recordVideo: { dir: VIDEO, size: { width, height } } } : {}) });
@@ -112,7 +116,10 @@ try {
       await page.evaluate(() => document.documentElement.style.setProperty('--vp-gap', '63px'));
       for (const tab of ['', '/checklist', '/music', '/travel-doc']) {
         await route(page, trip + tab);
+        // The introductory dialog intentionally blocks controls while visible.
+        // Test the real dock after that dialog has finished, not through it.
         await page.locator('.tabbar').waitFor();
+        await page.locator('.opening').waitFor({ state: 'hidden' });
         await page.waitForTimeout(150);
         await page.evaluate(() => {
           const root = document.getElementById('root');
