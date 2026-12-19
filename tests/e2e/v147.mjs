@@ -114,21 +114,29 @@ try {
         await route(page, trip + tab);
         await page.locator('.tabbar').waitFor();
         await page.waitForTimeout(150);
-        const geometry = await page.evaluate(() => {
+        await page.evaluate(() => {
           const root = document.getElementById('root');
           root.scrollTop = root.scrollHeight;
+        });
+        // WebKit updates composited scrolling/hit-test state asynchronously.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        const geometry = await page.evaluate(() => {
+          const root = document.getElementById('root');
           const nav = document.querySelector('.tabbar');
           const n = nav.getBoundingClientRect();
           const sc = root.getBoundingClientRect();
           const buttons = [...nav.querySelectorAll('button')];
           const bad = buttons.flatMap(button => {
             const b = button.getBoundingClientRect();
-            const label = button.querySelector(':scope > span:last-child');
+            const label = button.lastElementChild?.matches('span') ? button.lastElementChild : null;
             const l = label?.getBoundingClientRect();
             const hit = document.elementFromPoint((b.left+b.right)/2, (b.top+b.bottom)/2);
-            return b.top < n.top || b.bottom > n.bottom + 1 || b.width < 44 ||
-              b.bottom > innerHeight - 34 || !button.contains(hit) || !l ||
-              l.height < 10 || l.bottom > n.bottom || getComputedStyle(label).display === 'none' ? [button.textContent] : [];
+            const reasons = [];
+            if (b.top < n.top || b.bottom > n.bottom + 1 || b.width < 44 || b.height < 44) reasons.push('button bounds');
+            if (b.bottom > innerHeight - 34) reasons.push('safe bottom');
+            if (!button.contains(hit)) reasons.push('hit intercepted by ' + (hit?.tagName ?? 'null') + '.' + (hit?.getAttribute('class') ?? ''));
+            if (!l || l.height < 10 || l.bottom > n.bottom || getComputedStyle(label).display === 'none') reasons.push('label not visible');
+            return reasons.length ? [{ label: button.textContent, reasons, button: b.toJSON(), labelBox: l?.toJSON() }] : [];
           });
           return { top: sc.top, bottom: sc.bottom, navTop: n.top, navBottom: n.bottom, H: innerHeight,
             count: buttons.length, bad, outsideHits: [sc.top - 2, sc.bottom + 2].map(y => root.contains(document.elementFromPoint(innerWidth / 2, y))) };

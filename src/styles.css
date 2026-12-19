@@ -1480,26 +1480,32 @@ html, body { background: var(--c-forest) !important; }   /* any uncovered strip 
     padding-bottom: 20px !important;
   }
   .journey-root::after { display: none !important; }
+  /* Bound the portal itself to the dock: no fullscreen pointer-events:none parent or
+     transformed, absolutely-positioned controls for WebKit's hit testing to reconcile. */
   .journey-dock {
-    position: fixed; inset: 0; z-index: var(--z-nav);
-    pointer-events: none; color: var(--text); font-family: var(--ui);
+    position: fixed; top: auto; left: var(--safe-l); right: var(--safe-r);
+    bottom: calc(var(--nav-bottom) + var(--visual-cut));
+    width: min(440px, calc(100% - 24px - var(--safe-l) - var(--safe-r)));
+    margin-inline: auto; z-index: var(--z-nav);
+    display: flex; flex-direction: column; align-items: stretch; gap: 8px;
+    pointer-events: auto; color: var(--text); font-family: var(--ui);
   }
   .journey-dock .tabbar, .journey-dock .edit-toolbar, .journey-dock .music-mini {
-    position: absolute !important; pointer-events: auto; margin: 0 !important;
-    max-width: calc(100% - 24px - var(--safe-l) - var(--safe-r));
+    position: relative !important; inset: auto !important; transform: none !important;
+    pointer-events: auto; margin: 0 !important; width: 100%; max-width: none; flex: none;
   }
   .journey-dock .tabbar, .journey-dock .edit-toolbar {
-    height: var(--dock-height); bottom: calc(var(--nav-bottom) + var(--visual-cut)) !important;
-    padding: 4px; align-items: stretch; gap: 2px;
+    height: var(--dock-height); padding: 4px; align-items: stretch; gap: 2px;
   }
-  .journey-dock .music-mini {
-    bottom: calc(var(--nav-bottom) + var(--visual-cut) + var(--dock-height) + 8px) !important;
+  .journey-dock .music-mini { height: var(--mini-h); }
+  .journey-dock .tabbar button {
+    min-width: 44px; min-height: 44px; flex: 1 1 0; padding: 3px 1px;
+    overflow: hidden; pointer-events: auto; touch-action: manipulation;
   }
-  .journey-dock .tabbar button { min-width: 0; flex: 1 1 0; padding: 3px 1px; overflow: hidden; }
   .journey-dock .tabbar button > :first-child { flex: 0 1 auto; max-height: 36px; max-width: 100%; overflow: hidden; }
   .journey-dock .tabbar .design-visual img, .journey-dock .tabbar .art-icon { max-height: 36px; object-fit: contain; }
   .journey-dock .tabbar button > span:last-child {
-    display: block; min-height: 14px; font-size: 11px; line-height: 1.15;
+    display: block; flex: 0 0 auto; min-height: 14px; font-size: 11px; line-height: 1.15;
     white-space: normal; overflow-wrap: anywhere; text-align: center;
     max-height: 26px; overflow: hidden;
   }

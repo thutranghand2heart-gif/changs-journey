@@ -7,8 +7,9 @@ import { startTestServer } from './test-server.mjs';
 const server = await startTestServer('dist');
 try {
   const checks = [
+    ['v147', 'webkit'], ['v147', 'chromium'],
     ['run', 'chromium'], ['v105', 'chromium'], ['v11', 'chromium'], ['v13', 'chromium'],
-    ['v14', 'chromium'], ['fidelity-v14', 'chromium'], ['v14', 'webkit'], ['v141', 'chromium'], ['v141', 'webkit'], ['v145', 'chromium'], ['v145', 'webkit'], ['v146', 'chromium'], ['v146', 'webkit'], ['v147', 'chromium'], ['v147', 'webkit'], ['v148', 'chromium'], ['v148', 'webkit'],
+    ['v14', 'chromium'], ['fidelity-v14', 'chromium'], ['v14', 'webkit'], ['v141', 'chromium'], ['v141', 'webkit'], ['v145', 'chromium'], ['v145', 'webkit'], ['v146', 'chromium'], ['v146', 'webkit'], ['v148', 'chromium'], ['v148', 'webkit'],
   ];
   for (const [name, browser] of checks) {
     console.log(`\n${name} · ${browser}`);
