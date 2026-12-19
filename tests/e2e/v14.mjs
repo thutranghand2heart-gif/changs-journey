@@ -329,7 +329,7 @@ try {
   await choose(reopened, reopened.getByRole('button', { name: 'Chọn tệp' }), encryptedFile);
   await reopened.getByLabel('Mật khẩu tệp chia sẻ (tùy chọn)').fill('wrong-test-password');
   await reopened.getByRole('button', { name: 'Xem trước' }).click();
-  await reopened.getByText('Tệp chia sẻ không hợp lệ hoặc mật khẩu không đúng.', { exact: true }).waitFor();
+  await reopened.getByText('Mật khẩu không đúng hoặc tệp đã bị hỏng. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.', { exact: true }).waitFor();
   assert.equal((await dbRows(reopened, 'journeys')).length, 2);
   await reopened.getByLabel('Mật khẩu tệp chia sẻ (tùy chọn)').fill(secret);
   await reopened.getByRole('button', { name: 'Xem trước' }).click();

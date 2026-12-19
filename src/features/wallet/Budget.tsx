@@ -23,7 +23,7 @@ export function BudgetPage() {
 
   return (
     <div className="page">
-      <PageHeader title={<FeatureDesignTitle target="library:budget" label={t('Ngân sách')} />} sub={t('Tiền tệ chính: {0}', j.currency)} back={`/j/${j.id}/wallet`} right={<button className="icon-btn" aria-label={t('Thêm chi phí')} onClick={() => setCreating(true)}><LuPlus size={20} /></button>} />
+      <PageHeader title={<FeatureDesignTitle target="library:budget" label={t('Ngân sách')} />} sub={t('Tiền tệ chính: {0}', j.currency)} back={`/j/${j.id}/wallet`} right={j.shareMode === 'view' ? undefined : <button className="icon-btn" aria-label={t('Thêm chi phí')} onClick={() => setCreating(true)}><LuPlus size={20} /></button>} />
       <div className="glass-card budget-sum">
         <div><span className="muted xsmall">{t('ĐÃ CHI THỰC TẾ')}</span><b className="big-num" data-testid="paid-total">{fmtMoney(sum.paid, j.currency)}</b></div>
         <div><span className="muted xsmall">{t('DỰ KIẾN (gồm ước tính)')}</span><b data-testid="planned-total">{fmtMoney(sum.plannedLow, j.currency)}{sum.plannedHigh !== sum.plannedLow ? ` – ${fmtMoney(sum.plannedHigh, j.currency)}` : ''}</b></div>
@@ -37,7 +37,7 @@ export function BudgetPage() {
       {view === 'list' && (
         <DesignCards className="stack-s" target="card:expense" label={t('Thẻ chi phí')}>
           {expenses.map((e) => (
-            <button key={e.id} className="list-row glass-card" onClick={() => setOpen(e.id)}>
+            <button key={e.id} className="list-row glass-card" onClick={() => j.shareMode !== 'view' && setOpen(e.id)}>
               <span className="grow">
                 <b><Tx s="expenses" r={e} f="title" /></b>
                 <span className="muted xsmall block">{t(CATEGORY_LABEL[e.category])} · {t(PAYSTATE_LABEL[payState(e)])}{e.dayId ? t(' · Ngày {0}', days.find((d) => d.id === e.dayId)?.index ?? '?') : ''}</span>

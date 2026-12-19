@@ -1530,5 +1530,21 @@
   "Đường dẫn cho người nhận": "받는 사람용 링크",
   "Đường dẫn chỉ mở ứng dụng bằng ngôn ngữ đã chọn. Hành trình nằm trong tệp .changshare bạn gửi kèm; nếu đặt mật khẩu, hãy gửi mật khẩu theo một kênh khác.": "링크는 선택한 언어로 앱만 열어요. 여행은 함께 보내는 .changshare 파일에 있어요. 비밀번호를 정했다면 다른 경로로 따로 보내세요.",
   "Đường dẫn này không chứa dữ liệu chuyến đi. Dữ liệu chỉ nằm trong tệp bạn nhập và được lưu trên máy của bạn.": "이 링크에는 여행 데이터가 없어요. 데이터는 가져온 파일에만 있고 내 기기에 저장돼요.",
-  "Phần này chứa thông tin cá nhân của người chia sẻ nên không nằm trong tệp chia sẻ.": "이 부분은 공유한 사람의 개인 정보라 공유 파일에 들어 있지 않아요."
+  "Phần này chứa thông tin cá nhân của người chia sẻ nên không nằm trong tệp chia sẻ.": "이 부분은 공유한 사람의 개인 정보라 공유 파일에 들어 있지 않아요.",
+  "Chi phí": "비용",
+  "Chọn tất cả nội dung không nhạy cảm": "민감하지 않은 내용 모두 선택",
+  "Hãy đặt mật khẩu tệp chia sẻ ít nhất 12 ký tự.": "12자 이상의 공유 파일 비밀번호를 정하세요.",
+  "Két riêng tư (chọn từng mục)": "비공개 금고(항목별 선택)",
+  "Kể cả ngày riêng tư / ngày tự do": "비공개·자유 일정 포함",
+  "Mật khẩu không đúng hoặc tệp đã bị hỏng. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.": "비밀번호가 틀렸거나 파일이 손상됐어요. 이전에 가져온 여행은 그대로예요.",
+  "Mở khóa Két riêng tư để xem và chọn từng mục. Khóa của Két không bao giờ nằm trong tệp.": "비공개 금고를 열면 항목을 보고 고를 수 있어요. 금고 키는 파일에 절대 들어가지 않아요.",
+  "Mục nhạy cảm trong tệp": "파일 속 민감한 항목",
+  "Người nhận có thể sao chép nội dung nhạy cảm đã chọn. Cần mật khẩu ít nhất 12 ký tự. Tệp được mã hóa AES-GCM; mật khẩu, khóa Két và khóa bảo mật của bạn không bao giờ nằm trong tệp.": "받는 사람은 선택한 민감한 내용을 복사할 수 있어요. 12자 이상의 비밀번호가 필요해요. 파일은 AES-GCM으로 암호화되며, 내 비밀번호·금고 키·보안 키는 절대 들어가지 않아요.",
+  "Nhạc": "음악",
+  "PDF": "PDF",
+  "Tôi xác nhận giải mã và chia sẻ các mục đã chọn từ Két riêng tư.": "선택한 금고 항목을 해독해 공유하는 데 동의해요.",
+  "Tệp được tạo bằng phiên bản ứng dụng mới hơn. Hãy đóng hẳn ứng dụng, mở lại để cập nhật rồi nhập lại.": "더 새로운 앱 버전으로 만든 파일이에요. 앱을 완전히 닫고 다시 열어 업데이트한 뒤 다시 가져오세요.",
+  "Video": "동영상",
+  "{0} mục từ Két riêng tư sẽ được giải mã và nằm trong tệp (được bảo vệ bằng mật khẩu tệp). Trên máy người nhận, chúng không còn được Két của bạn bảo vệ.": "금고 항목 {0}개가 해독되어 파일에 들어가요(파일 비밀번호로 보호). 받는 사람 기기에서는 더 이상 내 금고로 보호되지 않아요.",
+  "Đây không phải tệp chia sẻ hợp lệ. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.": "올바른 공유 파일이 아니에요. 이전에 가져온 여행은 그대로예요."
 }

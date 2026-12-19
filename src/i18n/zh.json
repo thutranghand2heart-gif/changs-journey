@@ -1530,5 +1530,21 @@
   "Đường dẫn cho người nhận": "给接收者的链接",
   "Đường dẫn chỉ mở ứng dụng bằng ngôn ngữ đã chọn. Hành trình nằm trong tệp .changshare bạn gửi kèm; nếu đặt mật khẩu, hãy gửi mật khẩu theo một kênh khác.": "链接只会以所选语言打开 App。行程在随附的 .changshare 文件里；如果设置了密码，请通过其他渠道单独发送密码。",
   "Đường dẫn này không chứa dữ liệu chuyến đi. Dữ liệu chỉ nằm trong tệp bạn nhập và được lưu trên máy của bạn.": "此链接不包含任何行程数据。数据只在你导入的文件中，并保存在你的设备上。",
-  "Phần này chứa thông tin cá nhân của người chia sẻ nên không nằm trong tệp chia sẻ.": "这部分包含分享者的个人信息，因此不在分享文件中。"
+  "Phần này chứa thông tin cá nhân của người chia sẻ nên không nằm trong tệp chia sẻ.": "这部分包含分享者的个人信息，因此不在分享文件中。",
+  "Chi phí": "旅行开支",
+  "Chọn tất cả nội dung không nhạy cảm": "全选非敏感内容",
+  "Hãy đặt mật khẩu tệp chia sẻ ít nhất 12 ký tự.": "请设置至少 12 个字符的分享文件密码。",
+  "Két riêng tư (chọn từng mục)": "私密保险箱（逐项选择）",
+  "Kể cả ngày riêng tư / ngày tự do": "包括私密日 / 自由日",
+  "Mật khẩu không đúng hoặc tệp đã bị hỏng. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.": "密码不正确或文件已损坏。之前导入的行程保持不变。",
+  "Mở khóa Két riêng tư để xem và chọn từng mục. Khóa của Két không bao giờ nằm trong tệp.": "解锁私密保险箱后即可查看并逐项选择。保险箱密钥永远不会放进文件。",
+  "Mục nhạy cảm trong tệp": "文件中的敏感项目",
+  "Người nhận có thể sao chép nội dung nhạy cảm đã chọn. Cần mật khẩu ít nhất 12 ký tự. Tệp được mã hóa AES-GCM; mật khẩu, khóa Két và khóa bảo mật của bạn không bao giờ nằm trong tệp.": "接收者可以复制所选的敏感内容。需要至少 12 个字符的密码。文件使用 AES-GCM 加密；你的密码、保险箱密钥和安全密钥绝不会放进文件。",
+  "Nhạc": "音乐",
+  "PDF": "PDF",
+  "Tôi xác nhận giải mã và chia sẻ các mục đã chọn từ Két riêng tư.": "我确认解密并分享从私密保险箱中选择的项目。",
+  "Tệp được tạo bằng phiên bản ứng dụng mới hơn. Hãy đóng hẳn ứng dụng, mở lại để cập nhật rồi nhập lại.": "此文件由更新版本的 App 创建。请完全关闭 App 后重新打开以更新，然后再导入。",
+  "Video": "视频",
+  "{0} mục từ Két riêng tư sẽ được giải mã và nằm trong tệp (được bảo vệ bằng mật khẩu tệp). Trên máy người nhận, chúng không còn được Két của bạn bảo vệ.": "{0} 个私密保险箱项目将被解密并放入文件（受文件密码保护）。在接收者的设备上，它们不再受你的保险箱保护。",
+  "Đây không phải tệp chia sẻ hợp lệ. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.": "这不是有效的分享文件。之前导入的行程保持不变。"
 }

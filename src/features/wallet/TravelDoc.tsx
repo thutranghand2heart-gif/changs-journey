@@ -44,6 +44,7 @@ export function TravelDocPage() {
   const docs = useStore<WalletDoc>('docs', j.id);
   const atts = useStore<Attachment>('attachments', j.id);
   const pub = publicDocs(docs);
+  const ro = j.shareMode === 'view'; // V1.4.10: shared, view-only copy — the card is shown, its settings are not
   const flights = pub.filter((d) => d.category === 'flight');
   const hotels = pub.filter((d) => d.category === 'hotel');
   const [lang, setLangState] = useState<L>(() => { try { return (localStorage.getItem(CARD_LANG_KEY) as L) || 'zh'; } catch { return 'zh'; } });
@@ -145,8 +146,8 @@ export function TravelDocPage() {
         {(detail || show.airportTimes) && (f.depAirport || f.depTime) && <p>{L('from')}: {[ap(f.depAirport), f.depTerminal].filter(Boolean).join(' ')} {[f.depDate, f.depTime].filter(Boolean).join(' ')}</p>}
         {(detail || show.airportTimes) && (f.arrAirport || f.arrTime) && <p>{L('to')}: {[ap(f.arrAirport), f.arrTerminal].filter(Boolean).join(' ')} {[f.arrDate, f.arrTime].filter(Boolean).join(' ')}</p>}
         {show.bookingRefs && f.bookingRef && <p>{L('ref')}: {f.bookingRef}</p>}
-        <button className="btn small ghost no-print" onClick={() => go(`/j/${j.id}/wallet?d=${d.id}`)}><LuPencil size={12} /> {t('Sửa thông tin')}</button>
-        {!num && <p className="muted xsmall no-print">{t('Hồ sơ này chưa có chi tiết chuyến bay — bấm “Sửa thông tin” để bổ sung.')}</p>}
+        {!ro && <button className="btn small ghost no-print" onClick={() => go(`/j/${j.id}/wallet?d=${d.id}`)}><LuPencil size={12} /> {t('Sửa thông tin')}</button>}
+        {!num && !ro && <p className="muted xsmall no-print">{t('Hồ sơ này chưa có chi tiết chuyến bay — bấm “Sửa thông tin” để bổ sung.')}</p>}
       </section>
     );
   };
@@ -184,7 +185,7 @@ export function TravelDocPage() {
             {hotel.addressZh && <p className="big-zh" lang="zh-CN">{hotel.addressZh}</p>}
             {(detail || lang !== 'zh') && hotel.addressEn && <p>{hotel.addressEn}</p>}
             {(detail || show.hotelContact) && hotel.phone && <p>{L('phone')}: {hotel.phone}</p>}
-            {hotelDoc && <button className="btn small ghost no-print" onClick={() => go(`/j/${j.id}/wallet?d=${hotelDoc.id}`)}><LuPencil size={12} /> {t('Sửa thông tin')}</button>}
+            {hotelDoc && !ro && <button className="btn small ghost no-print" onClick={() => go(`/j/${j.id}/wallet?d=${hotelDoc.id}`)}><LuPencil size={12} /> {t('Sửa thông tin')}</button>}
           </section>
         )}
         {flightBlock(out, 'arrival')}
@@ -231,7 +232,7 @@ export function TravelDocPage() {
         </section>
       )}
 
-      <details className="card no-print" open={!out && !ret}>
+      {!ro && <details className="card no-print" open={!out && !ret}>
         <summary>{t('Chọn thông tin hiển thị')}</summary>
         <div className="stack-s">
           <Field label={t('Chuyến bay đến (chiều đi)')}>
@@ -267,7 +268,7 @@ export function TravelDocPage() {
           ))}
           {!flights.length && <p className="muted small">{t('Chưa có hồ sơ chuyến bay trong Ví.')} <button className="link-btn" onClick={() => go(`/j/${j.id}/wallet`)}>{t('Mở Ví')}</button></p>}
         </div>
-      </details>
+      </details>}
       <button className="btn no-print" onClick={() => print()}>{t('In / Lưu PDF (qua menu Chia sẻ của trình duyệt)')}</button>
       <p className="muted xsmall no-print">{t('Thông tin chỉ lấy từ những gì bạn đã nhập. Ứng dụng không tạo giấy tờ, thị thực hay xác nhận của hãng bay. Mã QR và số hộ chiếu không bao giờ hiển thị trên thẻ.')}</p>
       {viewing && <DocViewer att={viewing} onClose={() => setViewing(null)} />}

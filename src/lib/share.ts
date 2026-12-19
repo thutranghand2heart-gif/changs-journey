@@ -3,22 +3,75 @@ import type { BlobRecord, ContentTranslation, Journey, JourneySettings, StoreNam
 import { FIELD_REGISTRY, LANGS, getField, hashText, txId } from './contentI18n';
 import { SCHEMA_VERSION } from '../db/schema';
 import { isSealed, openSealed, sealBackup, sha256Hex } from './crypto';
+import { readEncryptedBlob, readPrivateDoc, readPrivateMemory, vaultUnlocked } from './vault';
 import type { Dataset, Records } from './backup';
 import type { ArtAsset } from './artwork';
 import { t } from './i18n';
 import { todayIn } from './time';
 
-export const SHARE_LIMIT = 80 * 1024 * 1024;
-const VERSION = 1;
-const JSON_LIMIT = 2 * 1024 * 1024;
+export const SHARE_LIMIT = 150 * 1024 * 1024;
+/** v2 (V1.4.10): full-trip share — documents with details, travel card & hotel, checklist, expenses with food prices,
+ * videos, private days and items the owner picked from the vault. v1 files are still read. */
+const VERSION = 2;
+const READS = new Set([1, 2]);
+const JSON_LIMIT = 8 * 1024 * 1024;
 const FORMAT = 'chang-journey-share';
 const ID = /^[A-Za-z0-9_-]{1,120}$/;
 const PATH = /^(manifest\.json|data\.json|blobs\/[A-Za-z0-9_-]{1,120}\.bin)$/;
 const IMAGE = /^image\/(png|jpeg|webp|gif|avif)$/;
 const AUDIO = /^audio\/(mpeg|mp4|aac|wav|x-wav|ogg|webm|flac)$/;
-const STORES = ['journeys', 'days', 'activities', 'places', 'memories', 'storypages', 'poses', 'food', 'postcards', 'capsules', 'docs', 'attachments', 'expenses', 'blobs', 'translations'] as const;
+const VIDEO = /^video\/(mp4|quicktime|webm|x-m4v)$/;
+const STORES = ['journeys', 'days', 'activities', 'places', 'memories', 'storypages', 'poses', 'food', 'postcards', 'capsules', 'docs', 'attachments', 'expenses', 'checklist', 'blobs', 'translations'] as const;
 export type ShareMode = 'view' | 'editable';
-export interface ShareSelection { design: boolean; music: boolean; itinerary: boolean; memories: boolean; storybook: boolean; poses: boolean; food: boolean; postcards: boolean; capsules?: boolean; identity?: boolean; tickets?: boolean; payments?: boolean }
+export interface ShareSelection {
+  design: boolean; music: boolean; itinerary: boolean; memories: boolean; storybook: boolean; poses: boolean; food: boolean; postcards: boolean;
+  capsules?: boolean; checklist?: boolean;
+  /** itinerary days the owner marked private (free days) */
+  privateDays?: boolean;
+  /** sensitive groups — need a password and an explicit confirmation */
+  identity?: boolean; tickets?: boolean; payments?: boolean;
+  /** vault items (private memories / encrypted records) chosen one by one; decrypted with the owner's unlocked vault */
+  vaultIds?: string[];
+}
+
+/**
+ * Decrypts the vault items the owner picked, so they can travel inside a password-sealed share. Nothing is written
+ * back: the owner's vault stays encrypted. The vault key itself is never part of the share.
+ */
+export async function withVaultItems(source: Dataset, journeyId: string, ids: string[]): Promise<Dataset> {
+  if (!ids.length) return source;
+  if (!vaultUnlocked()) throw new Error(t('Két riêng tư đang khóa.'));
+  const wanted = new Set(ids);
+  const stores = { ...source.stores } as Records;
+  const blobs = new Map(source.blobs);
+  const blobRows = new Map<string, BlobRecord>(((stores.blobs ?? []) as BlobRecord[]).map(row => [row.id, row]));
+  const plainBlob = async (id?: string) => {
+    if (!id) return;
+    const row = blobRows.get(id);
+    if (!row?.encrypted) return;
+    const blob = await readEncryptedBlob(id);
+    if (!blob) return;
+    blobs.set(id, new Uint8Array(await blob.arrayBuffer()));
+    blobRows.set(id, { ...row, encrypted: undefined });
+  };
+  stores.memories = await Promise.all((stores.memories ?? []).map(async row => {
+    if (row.journeyId !== journeyId || !wanted.has(row.id) || row.privacy === 'normal') return row;
+    const secret = await readPrivateMemory(row);
+    for (const id of row.photoBlobIds ?? []) await plainBlob(id);
+    for (const id of row.videoBlobIds ?? []) await plainBlob(id);
+    return { ...row, ...secret, privacy: 'normal', encrypted: undefined, sharedFromVault: true };
+  }));
+  const attachments = new Map(((stores.attachments ?? []) as any[]).map(row => [row.id, row]));
+  stores.docs = await Promise.all((stores.docs ?? []).map(async row => {
+    if (row.journeyId !== journeyId || !wanted.has(row.id) || (!row.encrypted && row.privacy === 'normal')) return row;
+    const secret = await readPrivateDoc(row);
+    await plainBlob(row.blobId);
+    for (const id of row.attachmentIds ?? []) await plainBlob(attachments.get(id)?.blobId);
+    return { ...row, ...secret, details: secret.details ?? '', privacy: 'normal', encrypted: false, sharedFromVault: true };
+  }));
+  stores.blobs = [...blobRows.values()];
+  return { stores, blobs };
+}
 interface ShareManifest {
   format: string;
   version: number;
@@ -59,15 +112,16 @@ export function selectShareData(
     journeys: [{
       id: journey.id, title: journey.title, subtitle: selection.design ? journey.subtitle : undefined, coverEmoji: journey.coverEmoji, startDate: journey.startDate,
       endDate: journey.endDate, timeZone: journey.timeZone, currency: journey.currency,
-      destinations: selection.itinerary ? journey.destinations : [], notes: '', archived: false,
+      destinations: selection.itinerary ? journey.destinations : [], notes: selection.itinerary ? journey.notes ?? '' : '', archived: false,
       pinned: false, createdAt: journey.createdAt, updatedAt: journey.updatedAt, settings,
       coverArt: selection.design ? journey.coverArt : undefined,
     }],
-    days: selection.itinerary ? rows('days').filter(row => !row.privateByDefault) : [],
+    days: selection.itinerary ? rows('days').filter(row => selection.privateDays || !row.privateByDefault) : [],
+    checklist: selection.checklist ? rows('checklist') : [],
     poses: selection.poses ? rows('poses').map(row => ({ ...row, activityIds: [], placeId: undefined })) : [],
-    memories: selection.memories ? rows('memories').filter(row => row.privacy === 'normal' && !row.encrypted) : [],
+    memories: rows('memories').filter(row => row.privacy === 'normal' && !row.encrypted && (selection.memories || row.sharedFromVault)),
     storypages: selection.storybook ? rows('storypages') : [],
-    food: selection.food ? rows('food').map(row => ({ ...row, price: undefined, expenseId: undefined })) : [],
+    food: selection.food ? rows('food').map(row => ({ ...row, price: selection.payments ? row.price : undefined, expenseId: undefined })) : [],
     postcards: selection.postcards ? rows('postcards') : [],
   };
   if (selection.capsules) {
@@ -76,19 +130,23 @@ export function selectShareData(
   }
   const dayIds = new Set(stores.days!.map(row => row.id));
   const poseIds = new Set(stores.poses!.map(row => row.id));
-  stores.activities = selection.itinerary ? rows('activities').filter(row => dayIds.has(row.dayId)).map(row => ({
-    ...row, documentIds: [], expenseIds: [], poseIds: row.poseIds.filter((id: string) => poseIds.has(id)),
-  })) : [];
   stores.places = selection.itinerary ? rows('places') : [];
   stores.memories = stores.memories!.map(row => ({ ...row, dayId: dayIds.has(row.dayId) ? row.dayId : undefined }));
 
   const sourceDocs = rows('docs');
   const chosenDocs = sourceDocs.filter(doc => doc.privacy === 'normal' && !doc.encrypted && (
-    selection.identity && ['immigration', 'other'].includes(doc.category)
+    doc.sharedFromVault
+    || selection.identity && ['immigration', 'other'].includes(doc.category)
     || selection.tickets && ['flight', 'train', 'hotel', 'ticket', 'reservation', 'qr', 'confirmation'].includes(doc.category)
     || selection.payments && doc.category === 'receipt'
   ));
   const chosenIds = new Set(chosenDocs.map(doc => doc.id));
+  const sharedExpenseIds = new Set(selection.payments ? rows('expenses').map(row => row.id) : []);
+  stores.activities = selection.itinerary ? rows('activities').filter(row => dayIds.has(row.dayId)).map(row => ({
+    ...row, documentIds: (row.documentIds ?? []).filter((id: string) => chosenIds.has(id)),
+    expenseIds: (row.expenseIds ?? []).filter((id: string) => sharedExpenseIds.has(id)),
+    poseIds: row.poseIds.filter((id: string) => poseIds.has(id)),
+  })) : [];
   const linkedAttachments = new Set(chosenDocs.flatMap(doc => doc.attachmentIds ?? []));
   const protectedAttachments = new Set(sourceDocs.filter(doc => !chosenIds.has(doc.id)).flatMap(doc => doc.attachmentIds ?? []));
   const chosenAttachments = rows('attachments').filter(att => linkedAttachments.has(att.id) && !protectedAttachments.has(att.id));
@@ -100,15 +158,21 @@ export function selectShareData(
     ...chosenExpenses.flatMap(expense => expense.receiptBlobIds ?? []),
   ].filter(id => id && !protectedBlobs.has(id)));
   const activityIds = new Set(stores.activities!.map(row => row.id));
-  if (selection.identity || selection.tickets || selection.payments) {
+  if (selection.identity || selection.tickets || selection.payments || chosenDocs.length) {
     stores.docs = chosenDocs.map(doc => ({
       ...doc, attachmentIds: (doc.attachmentIds ?? []).filter((id: string) => selectedAttachmentIds.has(id)),
       dayId: dayIds.has(doc.dayId) ? doc.dayId : undefined,
       activityIds: (doc.activityIds ?? []).filter((id: string) => activityIds.has(id)),
       paymentStatus: selection.payments ? doc.paymentStatus : undefined,
-      // Free-form booking notes may contain other sensitive categories. Only share structured fields.
-      details: '',
+      // V1.4.10: full share — the record travels with its notes (the owner chose this group and confirmed it).
+      details: typeof doc.details === 'string' ? doc.details : '',
     }));
+    // Travel card & hotel: the entry card and the hotel card read these; only ids of shared records survive.
+    const keep = (id?: string) => (id && chosenIds.has(id) ? id : undefined);
+    const j0 = stores.journeys![0];
+    if (journey.hotel) j0.hotel = journey.hotel;
+    j0.hotelDocId = keep(journey.hotelDocId);
+    if (journey.travelCard && selection.identity) j0.travelCard = { ...journey.travelCard, outboundId: keep(journey.travelCard.outboundId), returnId: keep(journey.travelCard.returnId), hotelId: keep(journey.travelCard.hotelId) };
     stores.attachments = chosenAttachments;
     stores.expenses = chosenExpenses.map(expense => ({
       ...expense, dayId: dayIds.has(expense.dayId) ? expense.dayId : undefined,
@@ -128,6 +192,7 @@ export function selectShareData(
   }
   const media = new Map<string, BlobRecord>((source.stores.blobs as BlobRecord[] ?? [])
     .filter(blob => !blob.encrypted && ((selection.music && AUDIO.test(blob.mime)) || IMAGE.test(blob.mime) ||
+      (selection.memories && VIDEO.test(blob.mime)) ||
       (blob.mime === 'application/pdf' && allowedSensitive.has(blob.id))))
     .map(blob => [blob.id, blob]));
   const blocked = new Set(rows('attachments').map(row => row.blobId));
@@ -267,7 +332,10 @@ function checkJson(value: unknown, depth = 0) {
 }
 
 export function hasSensitiveShare(stores: Records) {
-  return ['docs', 'attachments', 'expenses'].some(store => !!stores[store as StoreName]?.length);
+  const journey = stores.journeys?.[0];
+  return ['docs', 'attachments', 'expenses'].some(store => !!stores[store as StoreName]?.length)
+    || !!journey?.travelCard || !!journey?.hotel || !!journey?.hotelDocId
+    || (stores.memories ?? []).some(row => row?.sharedFromVault);
 }
 
 function validateRows(stores: Records) {
@@ -293,6 +361,7 @@ function validateRows(stores: Records) {
     && (settings.seasonal.speed === undefined || settings.seasonal.speed >= .4 && settings.seasonal.speed <= 2)
   ));
   const ids = new Set([journey.id]);
+  const sensitive = hasSensitiveShare(stores);
   for (const store of STORES) {
     if (store === 'journeys') continue;
     const rows = stores[store] ?? [];
@@ -316,8 +385,9 @@ function validateRows(stores: Records) {
         typeof row.unlockDate === 'string' && /^\d{4}-\d\d-\d\d$/.test(row.unlockDate));
       if (store === 'poses') valid(Array.isArray(row.refBlobIds) && Array.isArray(row.activityIds));
       if (store === 'places') valid(typeof row.name === 'string' && Array.isArray(row.aliases));
-      if (store === 'food') valid(Array.isArray(row.photoBlobIds) && row.price === undefined && row.expenseId === undefined);
-      if (store === 'activities') valid(Array.isArray(row.documentIds) && !row.documentIds.length && Array.isArray(row.expenseIds) && !row.expenseIds.length);
+      if (store === 'food') valid(Array.isArray(row.photoBlobIds) && row.expenseId === undefined && (row.price === undefined || (sensitive && typeof row.price === 'number')));
+      if (store === 'activities') valid(Array.isArray(row.documentIds) && Array.isArray(row.expenseIds) && (sensitive || (!row.documentIds.length && !row.expenseIds.length)));
+      if (store === 'checklist') valid(typeof row.text === 'string' && typeof row.group === 'string' && typeof row.done === 'boolean');
       if (store === 'storypages' || store === 'postcards' && row.layers !== undefined) {
         valid(Array.isArray(row.layers) && row.layers.every((layer: any) =>
           layer && ['text', 'photo', 'sticker'].includes(layer.kind) &&
@@ -327,10 +397,16 @@ function validateRows(stores: Records) {
   }
   const days = new Set((stores.days ?? []).map(day => day.id));
   const places = new Set((stores.places ?? []).map(place => place.id));
+  const docs = new Set((stores.docs ?? []).map(doc => doc.id));
+  const expenses = new Set((stores.expenses ?? []).map(row => row.id));
   valid((stores.activities ?? []).every(row =>
     days.has(row.dayId) && (!row.placeId || places.has(row.placeId)) &&
-    Array.isArray(row.poseIds) && Array.isArray(row.photoBlobIds)));
-  valid(journey.hotel === undefined && journey.travelCard === undefined && !journey.hotelDocId);
+    Array.isArray(row.poseIds) && Array.isArray(row.photoBlobIds) &&
+    row.documentIds.every((id: string) => docs.has(id)) && row.expenseIds.every((id: string) => expenses.has(id))));
+  // hotel / travel card only inside a sealed (sensitive) share, and only pointing at records that are in the file
+  valid(sensitive || (journey.hotel === undefined && journey.travelCard === undefined && !journey.hotelDocId));
+  valid(!journey.hotelDocId || docs.has(journey.hotelDocId));
+  valid(!journey.travelCard || [journey.travelCard.outboundId, journey.travelCard.returnId, journey.travelCard.hotelId].every(id => !id || docs.has(id)));
   return journey;
 }
 
@@ -343,7 +419,9 @@ export async function parseShare(raw: Uint8Array, password?: string, purpose?: '
   const manifestBytes = files.get('manifest.json');
   valid(manifestBytes);
   const manifest = JSON.parse(decode.decode(manifestBytes)) as ShareManifest;
-  valid(manifest?.format === FORMAT && manifest.version === VERSION && manifest.schemaVersion === SCHEMA_VERSION && manifest.purpose === purpose);
+  valid(manifest?.format === FORMAT && READS.has(manifest.version) && manifest.purpose === purpose);
+  if (manifest.version > VERSION || manifest.schemaVersion > SCHEMA_VERSION) throw new Error('SHARE_FROM_NEWER_APP');
+  valid(manifest.schemaVersion === SCHEMA_VERSION);
   valid(typeof manifest.appVersion === 'string' && (manifest.mode === 'view' || manifest.mode === 'editable'));
   valid(manifest.hashes && Object.keys(manifest.hashes).length === files.size - 1);
   for (const [path, data] of files) if (path !== 'manifest.json') valid(await sha256Hex(data) === manifest.hashes[path]);
@@ -361,7 +439,7 @@ export async function parseShare(raw: Uint8Array, password?: string, purpose?: '
   const blobs = new Map<string, Uint8Array>();
   for (const row of stores.blobs ?? []) {
     const blob = files.get(`blobs/${row.id}.bin`);
-    valid(blob && blob.byteLength && blob.byteLength === row.size && (IMAGE.test(row.mime) || AUDIO.test(row.mime) ||
+    valid(blob && blob.byteLength && blob.byteLength === row.size && (IMAGE.test(row.mime) || AUDIO.test(row.mime) || VIDEO.test(row.mime) ||
       (sensitive && pdfRefs.has(row.id) && row.mime === 'application/pdf' && new TextDecoder().decode(blob.subarray(0, 5)) === '%PDF-')));
     blobs.set(row.id, blob);
   }

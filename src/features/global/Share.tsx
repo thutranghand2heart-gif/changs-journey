@@ -1,5 +1,5 @@
 import { FeatureDesignTitle } from '../../ui/design';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { Attachment, Expense, Journey, WalletDoc } from '../../db/schema';
 import { putMany } from '../../db/idb';
 import { defaultJourneySettings } from '../../db/repo';
@@ -8,7 +8,8 @@ import { remapAsNew, type Dataset } from '../../lib/backup';
 import { componentDesign } from '../../lib/design';
 import { useApp } from '../../ui/app-context';
 import { getArtwork } from '../../lib/artwork';
-import { hasSensitiveShare, makeShare, parseShare, selectShareData, shareSize, SHARE_LIMIT, type ShareMode, type ShareSelection } from '../../lib/share';
+import { hasSensitiveShare, makeShare, parseShare, selectShareData, shareSize, SHARE_LIMIT, withVaultItems, type ShareMode, type ShareSelection } from '../../lib/share';
+import { onVault, readPrivateDoc, readPrivateMemory, vaultUnlocked } from '../../lib/vault';
 import { t } from '../../lib/i18n';
 import { downloadBlob } from '../../lib/util';
 import { APP_VERSION } from '../../ui/UpdateNotice';
@@ -16,19 +17,72 @@ import { Field, go, PageHeader, pickFiles, useBlobUrl, useStore, useToast } from
 import { useJourney } from '../journey/JourneyShell';
 import { Tx } from '../../ui/contentTx';
 
-const DEFAULT: ShareSelection = { design: true, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false, capsules: false };
+const DEFAULT: ShareSelection = { design: true, music: false, itinerary: false, memories: false, storybook: false, poses: false, food: false, postcards: false, capsules: false, checklist: false, privateDays: false, vaultIds: [] };
+/** "Everything that is not sensitive" — the sensitive groups and vault items always stay a separate, explicit choice. */
+const ALL_PLAIN: Partial<ShareSelection> = { design: true, music: true, itinerary: true, memories: true, storybook: true, poses: true, food: true, postcards: true, capsules: true, checklist: true, privateDays: true };
 
+/** Full inventory of what is inside the file, group by group, so nothing leaves the device unseen. */
 function Preview({ data, size }: { data: Dataset; size: number }) {
-  return <div className="card" aria-live="polite">
-    <h3>{data.stores.journeys?.[0]?.title}</h3>
-    <p>{t('{0} ngày · {1} hoạt động đọc được từ bộ nhớ máy', data.stores.days?.length ?? 0, data.stores.activities?.length ?? 0)}</p>
-    {hasSensitiveShare(data.stores) && <ul>
-      {(data.stores.docs ?? []).map(doc => <li key={doc.id}>{doc.title}</li>)}
-      {(data.stores.expenses ?? []).map(expense => <li key={expense.id}>{expense.title}</li>)}
-      {(data.stores.attachments ?? []).map(att => <li key={att.id}>{att.label}</li>)}
-    </ul>}
+  const st = data.stores;
+  const j = st.journeys?.[0];
+  const count = (store: keyof typeof st) => (st[store] ?? []).length;
+  const kinds = (data.stores.blobs ?? []).reduce((acc: Record<string, number>, row: any) => {
+    const kind = String(row.mime ?? '').split('/')[0];
+    acc[kind] = (acc[kind] ?? 0) + 1; return acc;
+  }, {});
+  const rows: [string, number | string][] = [
+    [t('Ngày'), count('days')], [t('Hoạt động'), count('activities')], [t('Địa điểm'), count('places')],
+    [t('Checklist'), count('checklist')], [t('Kỷ niệm'), count('memories')], [t('Storybook'), count('storypages')],
+    [t('Bưu thiếp'), count('postcards')], [t('Pose Book'), count('poses')], [t('Food Passport'), count('food')],
+    [t('Hộp thời gian'), count('capsules')], [t('Giấy tờ'), count('docs')], [t('Tệp đính kèm'), count('attachments')],
+    [t('Chi phí'), count('expenses')], [t('Bản dịch'), count('translations')],
+    [t('Ảnh'), kinds.image ?? 0], [t('Video'), kinds.video ?? 0], [t('Nhạc'), kinds.audio ?? 0], [t('PDF'), kinds.application ?? 0],
+  ];
+  const fromVault = [...(st.memories ?? []), ...(st.docs ?? [])].filter((row: any) => row.sharedFromVault);
+  return <div className="card share-preview" aria-live="polite" data-testid="share-preview">
+    <h3>{j?.title}</h3>
+    <dl className="share-inventory">{rows.filter(([, n]) => n).map(([label, n]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}</dl>
+    {(j?.travelCard || j?.hotel) && <p className="small">✓ {t('Thẻ nhập cảnh')} · {t('Thông tin khách sạn')}</p>}
+    {j?.settings?.sharedDesign && <p className="small">✓ {t('Giao diện')} · {t('Cây thông')} · {t('Hiệu ứng mùa')} · {t('Sticker')}</p>}
+    {hasSensitiveShare(st) && <details className="small" open>
+      <summary>{t('Mục nhạy cảm trong tệp')}</summary>
+      <ul>
+        {(st.docs ?? []).map(doc => <li key={doc.id}>{doc.title}{(doc as any).sharedFromVault ? ' 🔒' : ''}</li>)}
+        {(st.expenses ?? []).map(expense => <li key={expense.id}>{expense.title}</li>)}
+        {(st.attachments ?? []).map(att => <li key={att.id}>{att.label}</li>)}
+        {(st.memories ?? []).filter((row: any) => row.sharedFromVault).map(row => <li key={row.id}>{row.title} 🔒</li>)}
+      </ul>
+    </details>}
+    {fromVault.length > 0 && <p className="warn-box small">{t('{0} mục từ Két riêng tư sẽ được giải mã và nằm trong tệp (được bảo vệ bằng mật khẩu tệp). Trên máy người nhận, chúng không còn được Két của bạn bảo vệ.', fromVault.length)}</p>}
     <p>{t('{0} tài nguyên · khoảng {1} MB', data.blobs.size, (size / 1024 ** 2).toFixed(2))}</p>
   </div>;
+}
+
+/** Vault items the owner can pick one by one (needs the vault unlocked to read and decrypt them). */
+function VaultPicker({ journeyId, value, onChange }: { journeyId: string; value: string[]; onChange: (ids: string[]) => void }) {
+  const memories = useStore<any>('memories', journeyId).filter(row => row.privacy !== 'normal' || row.encrypted);
+  const docs = useStore<any>('docs', journeyId).filter(row => row.encrypted || row.privacy !== 'normal');
+  const [open, setOpen] = useState(vaultUnlocked());
+  useEffect(() => onVault(() => setOpen(vaultUnlocked())), []);
+  const items = [...memories.map(row => ({ id: row.id, label: t('Kỷ niệm riêng tư') })), ...docs.map(row => ({ id: row.id, label: t('Giấy tờ riêng tư') }))];
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!open) return;
+    let alive = true;
+    (async () => {
+      const out: Record<string, string> = {};
+      for (const row of memories) { try { out[row.id] = (await readPrivateMemory(row)).title || t('Không tiêu đề'); } catch { /* locked */ } }
+      for (const row of docs) { try { out[row.id] = (await readPrivateDoc(row)).title || t('Không tiêu đề'); } catch { /* locked */ } }
+      if (alive) setNames(out);
+    })();
+    return () => { alive = false; };
+  }, [open, memories.length, docs.length]);
+  if (!items.length) return null;
+  return <fieldset className="card stack-s" data-testid="share-vault">
+    <legend>{t('Két riêng tư (chọn từng mục)')}</legend>
+    {!open ? <p className="small muted">{t('Mở khóa Két riêng tư để xem và chọn từng mục. Khóa của Két không bao giờ nằm trong tệp.')} <button className="link-btn" onClick={() => go('/vault')}>{t('Mở Két')}</button></p>
+      : items.map(item => <label key={item.id}><input type="checkbox" checked={value.includes(item.id)} onChange={(e: any) => onChange(e.target.checked ? [...value, item.id] : value.filter(id => id !== item.id))} /> {names[item.id] ?? '…'} <span className="xsmall muted">· {item.label}</span></label>)}
+  </fieldset>;
 }
 
 export function ShareExport() {
@@ -41,12 +95,15 @@ export function ShareExport() {
   const [preview, setPreview] = useState<Dataset | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
-  const options: Record<Exclude<keyof ShareSelection, "identity" | "tickets" | "payments">, string> = {
+  const options: Record<Exclude<keyof ShareSelection, "identity" | "tickets" | "payments" | "vaultIds">, string> = {
     design: t('Giao diện'), music: t('Nhạc và danh sách phát'), itinerary: t('Hành trình'),
+    privateDays: t('Kể cả ngày riêng tư / ngày tự do'), checklist: t('Checklist'),
     memories: t('Memory Book') + ' · ' + t('Gallery') + ' · ' + t('Keepsakes'), storybook: t('Storybook'),
     capsules: t('Hộp thời gian đã đến ngày mở'), poses: t('Pose Book'), food: t('Food Passport'), postcards: t('Bưu thiếp'),
   };
-  const sensitive = Boolean(selected.identity || selected.tickets || selected.payments);
+  const vaultIds = selected.vaultIds ?? [];
+  const sensitive = Boolean(selected.identity || selected.tickets || selected.payments || vaultIds.length);
+  const [vaultConfirmed, setVaultConfirmed] = useState(false);
   const prepare = async () => {
     setConfirmed(false);
     setBusy(true);
@@ -60,12 +117,13 @@ export function ShareExport() {
       const design = { ...settings, components: undefined, componentOverrides: Object.fromEntries(
         [...keys].map(key => [key, componentDesign(key, settings, global)]),
       ) };
-      setPreview(selectShareData(source, { ...journey, settings: design }, selected, defaultJourneySettings(), artwork.assets));
+      const withVault = await withVaultItems(source, journey.id, vaultIds);
+      setPreview(selectShareData(withVault, { ...journey, settings: design }, selected, defaultJourneySettings(), artwork.assets));
     } catch (error) { toast((error as Error).message); }
     finally { setBusy(false); }
   };
   const save = async () => {
-    if (!preview || (sensitive && (!confirmed || password.length < 12))) return;
+    if (!preview || (sensitive && (!confirmed || password.length < 12)) || (vaultIds.length && !vaultConfirmed)) return;
     setBusy(true);
     try {
       const data = await makeShare(preview, mode, APP_VERSION, password || undefined);
@@ -79,6 +137,7 @@ export function ShareExport() {
     <p className="small">{t('Gửi đường dẫn ứng dụng cùng tệp .changshare. Đây là bản sao chia sẻ, khác với bản sao lưu.')}</p>
     <RecipientLink />
     <p className="small">{t('Mặc định tệp loại trừ ví, thanh toán và két riêng tư. Hãy kiểm tra nội dung đã chọn.')}</p>
+    <button className="btn small" data-testid="share-select-all" onClick={() => { setSelected({ ...selected, ...ALL_PLAIN }); setPreview(null); }}>{t('Chọn tất cả nội dung không nhạy cảm')}</button>
     {Object.entries(options).map(([id, label]) => <label key={id}><input type="checkbox" disabled={busy} checked={selected[id as keyof ShareSelection]} onChange={(event: any) => {
       setSelected({ ...selected, [id]: event.target.checked });
       setPreview(null);
@@ -92,8 +151,9 @@ export function ShareExport() {
       ] as const).map(([id, label]) => <label key={id}><input type="checkbox" disabled={busy} checked={!!selected[id]} onChange={(event: any) => {
         setSelected({ ...selected, [id]: event.target.checked }); setPreview(null); setConfirmed(false);
       }} /> {label}</label>)}
-      {sensitive && <p className="warn-box">{t('Người nhận có thể sao chép nội dung nhạy cảm đã chọn. Cần mật khẩu ít nhất 12 ký tự. Két riêng tư luôn được loại trừ.')}</p>}
+      {sensitive && <p className="warn-box">{t('Người nhận có thể sao chép nội dung nhạy cảm đã chọn. Cần mật khẩu ít nhất 12 ký tự. Tệp được mã hóa AES-GCM; mật khẩu, khóa Két và khóa bảo mật của bạn không bao giờ nằm trong tệp.')}</p>}
     </fieldset>
+    <VaultPicker journeyId={journey.id} value={vaultIds} onChange={ids => { setSelected({ ...selected, vaultIds: ids }); setPreview(null); setVaultConfirmed(false); }} />
     <Field label={t('Chế độ của người nhận')}><select value={mode} onChange={(event: any) => setMode(event.target.value)}>
       <option value="view">{t('Chỉ xem')}</option><option value="editable">{t('Bản sao có thể sửa')}</option>
     </select></Field>
@@ -103,7 +163,9 @@ export function ShareExport() {
     {preview && <>
       <Preview data={preview} size={shareSize(preview)} />
       {sensitive && <label><input type="checkbox" checked={confirmed} onChange={(event: any) => setConfirmed(event.target.checked)} /> {t('Tôi xác nhận chia sẻ các mục nhạy cảm trong bản xem trước.')}</label>}
-      <button className="btn primary" disabled={busy || (sensitive && (!confirmed || password.length < 12))} onClick={save}>{t('Xuất tệp .changshare')}</button>
+      {vaultIds.length > 0 && <label><input type="checkbox" checked={vaultConfirmed} data-testid="share-vault-confirm" onChange={(event: any) => setVaultConfirmed(event.target.checked)} /> {t('Tôi xác nhận giải mã và chia sẻ các mục đã chọn từ Két riêng tư.')}</label>}
+      {sensitive && password.length < 12 && <p className="small warn-box">{t('Hãy đặt mật khẩu tệp chia sẻ ít nhất 12 ký tự.')}</p>}
+      <button className="btn primary" disabled={busy || (sensitive && (!confirmed || password.length < 12)) || (vaultIds.length > 0 && !vaultConfirmed)} onClick={save}>{t('Xuất tệp .changshare')}</button>
     </>}
   </div>;
 }
@@ -124,8 +186,10 @@ export function ShareImport() {
     try {
       setPreview(await parseShare(new Uint8Array(await file.arrayBuffer()), password || undefined));
     } catch (error) {
-      if ((error as Error).message === 'NEED_SHARE_PASSWORD') { setNeedPassword(true); toast(t('Hãy nhập mật khẩu người chia sẻ đã gửi cho bạn.')); }
-      else toast(t('Tệp chia sẻ không hợp lệ hoặc mật khẩu không đúng.'));
+      const message = (error as Error).message;
+      if (message === 'NEED_SHARE_PASSWORD') { setNeedPassword(true); toast(t('Hãy nhập mật khẩu người chia sẻ đã gửi cho bạn.')); }
+      else if (message === 'SHARE_FROM_NEWER_APP') toast(t('Tệp được tạo bằng phiên bản ứng dụng mới hơn. Hãy đóng hẳn ứng dụng, mở lại để cập nhật rồi nhập lại.'));
+      else toast(password ? t('Mật khẩu không đúng hoặc tệp đã bị hỏng. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.') : t('Đây không phải tệp chia sẻ hợp lệ. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.'));
     } finally { setBusy(false); }
   };
   const confirm = async () => {

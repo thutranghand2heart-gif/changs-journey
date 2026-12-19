@@ -18,12 +18,12 @@ test('Personal Share carries saved translations of shared text only, and the cop
     tx(journey.id, 'activities', act, 'title', 'zh', '演示活动'),
     tx(journey.id, 'activities', act, 'title', 'ko', '데모 일정'),
     tx(journey.id, 'docs', doc, 'title', 'zh', '不应分享的票'),           // docs not shared
-    tx(journey.id, 'journeys', journey, 'notes', 'zh', '私人笔记'),         // notes are blanked in a share
+    tx(journey.id, 'journeys', journey, 'notes', 'zh', '私人笔记'),         // V1.4.10: trip notes travel with the itinerary
     { ...tx(journey.id, 'days', day, 'title', 'en', 'stale'), srcHash: 'old' }, // translation of an older text
   ];
   const source: Dataset = { stores: { journeys: [journey], days, docs, expenses, activities, places, translations }, blobs: new Map() };
   const shared = selectShareData(source, journey, { design: false, music: false, itinerary: true, memories: false, storybook: false, poses: false, food: false, postcards: false }, journey.settings, {});
-  assert.deepEqual(shared.stores.translations!.map(row => row.text).sort(), ['데모 일정', '演示活动', '演示第一天'].sort());
+  assert.deepEqual(shared.stores.translations!.map(row => row.text).sort(), ['데모 일정', '私人笔记', '演示活动', '演示第一天'].sort());
 
   const parsed = await parseShare(await makeShare(shared, 'view', '1.4.3', 'test-only password'), 'test-only password');
   const copy = remapAsNew(parsed.data, '');

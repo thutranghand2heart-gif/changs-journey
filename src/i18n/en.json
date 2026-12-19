@@ -1530,5 +1530,21 @@
   "Đường dẫn cho người nhận": "Link for the recipient",
   "Đường dẫn chỉ mở ứng dụng bằng ngôn ngữ đã chọn. Hành trình nằm trong tệp .changshare bạn gửi kèm; nếu đặt mật khẩu, hãy gửi mật khẩu theo một kênh khác.": "The link only opens the app in the chosen language. The trip is in the .changshare file you send with it; if you set a password, send it through another channel.",
   "Đường dẫn này không chứa dữ liệu chuyến đi. Dữ liệu chỉ nằm trong tệp bạn nhập và được lưu trên máy của bạn.": "This link contains no trip data. The data is only in the file you import and stays on your device.",
-  "Phần này chứa thông tin cá nhân của người chia sẻ nên không nằm trong tệp chia sẻ.": "This section holds the sharer’s personal information, so it is not in the share file."
+  "Phần này chứa thông tin cá nhân của người chia sẻ nên không nằm trong tệp chia sẻ.": "This section holds the sharer’s personal information, so it is not in the share file.",
+  "Chi phí": "Expenses",
+  "Chọn tất cả nội dung không nhạy cảm": "Select all non-sensitive content",
+  "Hãy đặt mật khẩu tệp chia sẻ ít nhất 12 ký tự.": "Set a share-file password of at least 12 characters.",
+  "Két riêng tư (chọn từng mục)": "Private vault (pick items one by one)",
+  "Kể cả ngày riêng tư / ngày tự do": "Include private / free days",
+  "Mật khẩu không đúng hoặc tệp đã bị hỏng. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.": "Wrong password or damaged file. Trips imported earlier are unchanged.",
+  "Mở khóa Két riêng tư để xem và chọn từng mục. Khóa của Két không bao giờ nằm trong tệp.": "Unlock the private vault to see and pick items. The vault key is never put in the file.",
+  "Mục nhạy cảm trong tệp": "Sensitive items in the file",
+  "Người nhận có thể sao chép nội dung nhạy cảm đã chọn. Cần mật khẩu ít nhất 12 ký tự. Tệp được mã hóa AES-GCM; mật khẩu, khóa Két và khóa bảo mật của bạn không bao giờ nằm trong tệp.": "The recipient can copy the sensitive items you select. A password of at least 12 characters is required. The file is AES-GCM encrypted; your passwords, vault key and security keys are never in it.",
+  "Nhạc": "Music",
+  "PDF": "PDF",
+  "Tôi xác nhận giải mã và chia sẻ các mục đã chọn từ Két riêng tư.": "I confirm decrypting and sharing the selected vault items.",
+  "Tệp được tạo bằng phiên bản ứng dụng mới hơn. Hãy đóng hẳn ứng dụng, mở lại để cập nhật rồi nhập lại.": "This file was made by a newer app version. Close the app completely, reopen it to update, then import again.",
+  "Video": "Video",
+  "{0} mục từ Két riêng tư sẽ được giải mã và nằm trong tệp (được bảo vệ bằng mật khẩu tệp). Trên máy người nhận, chúng không còn được Két của bạn bảo vệ.": "{0} vault items will be decrypted into the file (protected by the file password). On the recipient’s device they are no longer protected by your vault.",
+  "Đây không phải tệp chia sẻ hợp lệ. Các chuyến đi đã nhập trước đó vẫn giữ nguyên.": "This is not a valid share file. Trips imported earlier are unchanged."
 }

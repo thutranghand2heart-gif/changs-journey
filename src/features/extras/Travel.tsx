@@ -187,6 +187,7 @@ export function WeatherPage() {
 // ───────── Checklist
 export function ChecklistPage() {
   const { journey: j } = useJourney();
+  const ro = j.shareMode === 'view';
   const items = useStore<ChecklistItem>('checklist', j.id).sort((a, b) => a.order - b.order);
   const [text, setText] = useState('');
   const [group, setGroup] = useState(t('Khác'));
@@ -203,18 +204,18 @@ export function ChecklistPage() {
             <h3>{g}</h3>
             {[...list.filter((i) => !i.done), ...list.filter((i) => i.done)].map((i, k, all) => (
               <div key={i.id} className={`check-row ${i.done ? 'is-done' : ''} ${i.done && (k === 0 || !all[k - 1].done) ? 'first-done' : ''}`} data-testid="check-row">
-                <label className="toggle-row grow"><input type="checkbox" checked={i.done} onChange={() => db.put('checklist', { ...i, done: !i.done })} /> <span className={i.done ? 'done' : ''}><Tx s="checklist" r={i} f="text" /></span></label>
-                <button className="icon-btn check-del" aria-label={t('Xóa mục')} onClick={() => db.del('checklist', i.id)}><LuTrash2 size={16} /></button>
+                <label className="toggle-row grow"><input type="checkbox" checked={i.done} disabled={ro} onChange={() => !ro && db.put('checklist', { ...i, done: !i.done })} /> <span className={i.done ? 'done' : ''}><Tx s="checklist" r={i} f="text" /></span></label>
+                {!ro && <button className="icon-btn check-del" aria-label={t('Xóa mục')} onClick={() => db.del('checklist', i.id)}><LuTrash2 size={16} /></button>}
               </div>
             ))}
           </section>
         );
       })}</DesignCards>
-      <div className="glass-card stack">
+      {!ro && <div className="glass-card stack">
         <Field label={t('Mục mới')}><input value={text} onChange={(e: any) => setText(e.target.value)} /></Field>
         <Field label={t('Nhóm')}><input list="ck-groups" value={group} onChange={(e: any) => setGroup(e.target.value)} /><datalist id="ck-groups">{groups.map((g) => <option key={g} value={g} />)}</datalist></Field>
         <button className="btn" disabled={!text.trim()} onClick={async () => { await db.put('checklist', { id: uid('ck'), journeyId: j.id, group: group || t('Khác'), text: text.trim(), done: false, order: items.length + 1 } satisfies ChecklistItem); setText(''); }}><LuPlus size={14} /> {' '}{t('Thêm')}</button>
-      </div>
+      </div>}
     </div>
   );
 }

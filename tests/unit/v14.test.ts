@@ -115,7 +115,8 @@ test('sensitive share is opt-in, excludes private records and requires encryptio
   assert.equal(selectShareData(source, journey, selection, fallback, {}).stores.docs, undefined);
   const data = selectShareData(source, journey, { ...selection, identity: true }, fallback, {});
   assert.deepEqual(data.stores.docs?.map(doc => doc.id), ['fake-id']);
-  assert.equal(data.stores.docs?.[0].details, '');
+  // V1.4.10 full share: a record the owner chose travels with its notes (inside the password-sealed file)
+  assert.equal(data.stores.docs?.[0].details, 'Local note');
   assert.equal(data.stores.settings, undefined);
   await assert.rejects(makeShare(data, 'view', '1.4.0-dev.2'));
   await assert.rejects(makeShare(data, 'view', '1.4.0-dev.2', 'short'));

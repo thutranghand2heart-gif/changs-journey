@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { getSettings, saveSettings, DEFAULT_SETTINGS } from './db/repo';
 import { onChange } from './db/idb';
-import type { GlobalSettings, Journey } from './db/schema';
+import type { Expense, GlobalSettings, Journey } from './db/schema';
 import { AppCtx } from './ui/app-context';
 import { UpdateNotice } from './ui/UpdateNotice';
 import { AutoTranslate, ContentTxProvider } from './ui/contentTx';
@@ -9,7 +9,7 @@ import { TranslatePage } from './features/global/Translate';
 import { ArtworkPage } from './features/global/Artwork';
 import { StorybookPage } from './features/memories/Storybook';
 import { FramesPage } from './features/memories/Frames';
-import { forwardNav, go, ToastHost, useLive, useRoute } from './ui/core';
+import { forwardNav, go, ToastHost, useLive, useRoute, useStore } from './ui/core';
 import * as db from './db/idb';
 import { setLang, t } from './lib/i18n';
 import { prefersReducedMotion } from './lib/util';
@@ -23,7 +23,7 @@ import { BackupPage } from './features/global/Backup';
 import { OfflinePage } from './features/global/Offline';
 import { ImportJourneyPage } from './features/global/ImportJourney';
 import { ShareExport, ShareImport, SharedJourney, ShareWelcome } from './features/global/Share';
-import { JourneyShell } from './features/journey/JourneyShell';
+import { JourneyShell, useJourney } from './features/journey/JourneyShell';
 import { JourneyHome } from './features/journey/JourneyHome';
 import { JourneyTab } from './features/journey/JourneyTab';
 import { MapTab } from './features/journey/MapTab';
@@ -164,6 +164,8 @@ function Router() {
 }
 
 function ViewOnlyRoute({ tab, detail }: { tab?: string; detail?: string }) {
+  const { journey } = useJourney();
+  const expenses = useStore<Expense>('expenses', journey.id);
   if (!tab) return <JourneyHome viewOnly />;
   if (tab === 'map') return <MapTab viewOnly />;
   if (tab === 'features') return <FeatureLibrary viewOnly />;
@@ -180,6 +182,11 @@ function ViewOnlyRoute({ tab, detail }: { tab?: string; detail?: string }) {
   if (tab === 'capsules') return <Capsules viewOnly />;
   if (tab === 'magic') return <MagicPage viewOnly />;
   if (tab === 'wallet') return <WalletTab viewOnly />;
+  // V1.4.10: a full share carries these; the real pages are shown, with their editing controls hidden
+  if (tab === 'emergency') return <EmergencyPage />;
+  if (tab === 'checklist') return <ChecklistPage />;
+  if (tab === 'travel-doc' && (journey.travelCard || journey.hotel)) return <TravelDocPage />;
+  if (tab === 'budget' && expenses.length) return <BudgetPage />;
   return <SharedJourney tab={tab} />;
 }
 
